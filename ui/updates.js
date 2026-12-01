@@ -56,6 +56,7 @@
   function open() { if (!modal.open) modal.showModal(); }
   async function perform(method) {
     if (!bridge?.[method]) return;
+    if (method === 'installUpdate' && window.orbitFlushNotes && !await window.orbitFlushNotes()) return;
     el('update-check').disabled = true; el('update-action').disabled = true; el('update-banner-action').disabled = true;
     try { const result = await bridge[method](); if (result) render(result); }
     catch { render({ ...status, phase: 'error', error: 'Impossible de contacter le service de mise à jour. Réessayez plus tard.', retry: method === 'downloadUpdate' ? 'download' : method === 'installUpdate' ? 'install' : 'check' }); }

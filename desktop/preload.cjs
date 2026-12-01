@@ -5,10 +5,12 @@ function subscribe(channel, listener) {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 contextBridge.exposeInMainWorld('orbit', {
-  ...Object.fromEntries(['library','scan','scanCancel','icon','add','update','remove','categories','theme','launch'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
-  saveRoutine: (id,name,ids) => ipcRenderer.invoke('routines:save',id,name,ids),
-  deleteRoutine: id => ipcRenderer.invoke('routines:delete',id),
-  runRoutine: id => ipcRenderer.invoke('routines:run',id),
+  ...Object.fromEntries(['library','scan','scanCancel','add','addFolder','update','remove','theme','settings','launch','relink','cover','coverRefresh','coverChoose'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
+  onLibrary: listener => subscribe('library:state',listener),
+  onScanFinished: listener => subscribe('scan:finished',listener),
+  ready: () => ipcRenderer.invoke('window:ready'),
+  closeReady: ok => ipcRenderer.invoke('window:flushed',ok),
+  onBeforeClose: listener => subscribe('window:flush',listener),
   onScanProgress: listener => subscribe('scan:progress',listener),
   onUsage: listener => subscribe('usage:state',listener),
   onUsageError: listener => subscribe('usage:error',listener),

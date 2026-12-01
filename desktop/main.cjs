@@ -1,141 +1,88 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, nativeImage } = require('electron');
-const fs = require('node:fs/promises');
-const path = require('node:path');
-const { randomUUID } = require('node:crypto');
-const { spawn } = require('node:child_process');
-const { discover, parseDesktop } = require('./discovery.cjs');
-const { mergeScan } = require('./classification.cjs');
-const { migrate, categoryChange, saveRoutine, runRoutine } = require('./library.cjs');
-const { listProcesses, executableOf, UsageTracker } = require('./processes.cjs');
-const { applicationIcon } = require('./icons.cjs');
-const { UpdateService } = require('./updater.cjs');
-const {consolidateLibrary,hasName}=require('./principals.cjs');
-// Isolated development smoke tests never touch the user's real library.
+const {app,BrowserWindow,ipcMain,dialog,shell,Notification}=require('electron');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const {randomUUID}=require('node:crypto');
+const {spawn}=require('node:child_process');
+const {discoverGames,mergeGames,migrateGaming,reconcileInstalled,editGame,allowedLaunch}=require('./games.cjs');
+const {CoverService}=require('./covers.cjs');
+const {listProcesses,UsageTracker}=require('./processes.cjs');
+const {UpdateService}=require('./updater.cjs');
 if(!app.isPackaged&&process.env.ORBIT_TEST_USER_DATA)app.setPath('userData',process.env.ORBIT_TEST_USER_DATA);
-let win, state, updates, scanAbort, pollTimer;
-let queue=Promise.resolve(), quitting=false, pollBusy=false;
-const tracker=new UsageTracker(), icons=new Map(), notifications=new Set();
+let state,win,updates,covers,scanController,pollTimer,quitting=false,polling=false;
+let rendererReady=false,closePending=false;
+let queue=Promise.resolve();const tracker=new UsageTracker(),notifications=new Set();
 const file=()=>path.join(app.getPath('userData'),'library.json');
 async function save(){await fs.writeFile(file()+'.tmp',JSON.stringify(state,null,2));await fs.rename(file()+'.tmp',file());}
 function enqueue(fn){const result=queue.then(fn);queue=result.catch(()=>{});return result;}
-function send(channel,data){if(win&&!win.isDestroyed())win.webContents.send(channel,data);}
-function handle(channel,fn,serialized=true){
-  ipcMain.handle(channel,(event,...args)=>{
-    if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('Accès refusé');
-    if((updates?.status.phase==='installing'||quitting)&&!channel.startsWith('updates:'))throw Error('Orbit prépare son redémarrage');
-    return serialized?enqueue(()=>fn(...args)):fn(...args);
-  });
+function send(channel,value){if(win&&!win.isDestroyed())win.webContents.send(channel,value);}
+function snapshot(){return {...state,legacy:undefined,running:[...tracker.sessions.keys()],pending:[...tracker.pending.keys()],paused:[...tracker.paused]};}
+function item(id){const game=state.apps.find(a=>a.id===id);if(!game)throw Error('Jeu introuvable');return game;}
+function handle(channel,fn,serialized=true){ipcMain.handle(channel,(event,...args)=>{
+  if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('Accès refusé');
+  if((quitting||updates?.status.phase==='installing')&&!channel.startsWith('updates:')&&!channel.startsWith('window:'))throw Error('Orbit prépare son redémarrage');
+  return serialized?enqueue(()=>fn(...args)):fn(...args);
+});}
+function finishQuit(){if(quitting)return;quitting=true;scanController?.abort();clearInterval(pollTimer);enqueue(async()=>{tracker.checkpoint(state.apps);await save();}).then(()=>app.quit(),()=>{quitting=false;closePending=false;dialog.showErrorBox('Enregistrement impossible','Orbit reste ouvert pour conserver vos notes. Vérifiez l’espace disque.');pollTimer=setInterval(()=>void poll(),3000);});}
+function requestQuit(){if(closePending||quitting)return;closePending=true;if(!rendererReady||!win||win.isDestroyed()||updates?.status.phase==='installing')finishQuit();else send('window:flush');}
+function processTargets(game){
+  game.hidden=game.installed===false;
+  const installations=game.installations||[];game.executable=installations[game.preferredInstallation||0]?.executable||installations.find(i=>i.executable)?.executable||game.executable||'';
+  game.processExecutable=game.executable;game.trackingUnsupported=!game.executable;
+  game.alternateTargets=[...new Set(installations.filter(i=>i.installed!==false).flatMap(i=>[i.executable,...(i.processExecutables||[])])).values()].filter(executable=>executable&&executable!==game.executable).map(executable=>({executable}));
 }
-function item(id){const a=state.apps.find(a=>a.id===id);if(!a)throw Error('Application introuvable');return a;}
-function cleanLibrary(){consolidateLibrary(state);const ids=new Set(state.apps.map(a=>a.id));for(const key of tracker.sessions.keys())if(!ids.has(key))tracker.sessions.delete(key);for(const key of tracker.pending.keys())if(!ids.has(key))tracker.pending.delete(key);for(const key of tracker.paused)if(!ids.has(key))tracker.paused.delete(key);}
-function snapshot(){return {...state,running:[...tracker.sessions.keys()],pending:[...tracker.pending.keys()],paused:[...tracker.paused]};}
-async function prepare(a){
-  if(process.platform==='darwin'&&a.target.endsWith('.app')&&!a.executable){
-    try{const {execFile}=require('node:child_process');const {promisify}=require('node:util');const {stdout}=await promisify(execFile)('/usr/bin/plutil',['-convert','json','-o','-',path.join(a.target,'Contents/Info.plist')]);const m=JSON.parse(stdout);if(m.CFBundleExecutable)a.executable=path.join(a.target,'Contents/MacOS',m.CFBundleExecutable);}catch{}
-  }
-  if(process.platform==='win32'&&a.target.toLowerCase().endsWith('.lnk')){
-    try{const link=shell.readShortcutLink(a.target);a.executable=link.target;a.arguments=link.args;}catch{}
-  }
-  if(process.platform==='linux'&&a.target.endsWith('.desktop')&&!a.executable){const parsed=parseDesktop(await fs.readFile(a.target,'utf8').catch(()=>''));if(parsed)Object.assign(a,parsed);}
-  let executable=executableOf(a);
-  if(process.platform!=='win32'&&executable){
-    if(!path.isAbsolute(executable))for(const root of (process.env.PATH||'').split(path.delimiter)){const candidate=path.join(root,executable);if(await fs.access(candidate).then(()=>true,()=>false)){executable=candidate;break;}}
-    try{a.processExecutable=await fs.realpath(executable);}catch{}
-  }
-  const base=executable.replace(/\\/g,'/').split('/').pop()?.toLowerCase();
-  a.trackingUnsupported=!executable||['flatpak','snap','gio','cmd.exe','powershell.exe','rundll32.exe'].includes(base)||base==='steam.exe'&&/applaunch/i.test(a.arguments||'')||base==='steam'&&/applaunch/.test(a.executable||'');
-  a.available=await fs.access(process.platform==='win32'&&a.executable?a.executable:a.target).then(()=>true,()=>false);
+async function scan(){
+  if(scanController)throw Error('Une analyse est déjà en cours');const controller=new AbortController();scanController=controller;
+  send('scan:progress',{message:'Recherche de vos bibliothèques…'});
+  try{
+    const result=await discoverGames({extraRoots:state.libraryFolders,signal:controller.signal,onProgress:p=>send('scan:progress',p)});
+    if(controller.signal.aborted||quitting)throw Error('Analyse annulée');
+    return await enqueue(async()=>{if(controller.signal.aborted||quitting||updates?.status.phase==='installing')throw Error('Analyse annulée');const summary=mergeGames(state,result.games,randomUUID);await reconcileInstalled(state,result.games,{uncertain:result.summary.warnings.length>0});state.apps.forEach(processTargets);state.scannedOnce=true;state.lastScan=Date.now();state.scanSummary=result.summary;await save();const response={state:snapshot(),...summary,summary:result.summary};send('library:state',snapshot());send('scan:finished',response);return response;});
+  }catch(error){send('scan:finished',{error:controller.signal.aborted?'Analyse annulée':error.message});throw error;}finally{scanController=null;}
 }
 async function launch(id){
-  const a=item(id);if(tracker.sessions.has(id)||tracker.pending.has(id))return;
-  if(process.platform==='linux'&&a.target.endsWith('.desktop')){
-    await new Promise((resolve,reject)=>{const child=spawn('gio',['launch',a.target],{stdio:'ignore'});child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('Lancement impossible avec gio')));});
-  }else if(process.platform==='linux'&&/\.appimage$/i.test(a.target)){
-    if(!((await fs.stat(a.target)).mode&0o111))throw Error('Autorisez l’exécution de ce fichier AppImage dans ses propriétés.');
-    await new Promise((resolve,reject)=>{const child=spawn(a.target,[],{detached:true,stdio:'ignore'});child.once('error',reject);child.once('spawn',()=>{child.unref();resolve();});});
-  }else{const error=await shell.openPath(a.target);if(error)throw Error(error);}
-  if(!a.trackingUnsupported)tracker.expect(id);a.lastUsed=Date.now();
+  const game=item(id);if(tracker.sessions.has(id)||tracker.pending.has(id))return snapshot();if(game.installed===false)throw Error('Ce jeu n’est plus disponible sur les disques accessibles');
+  const installation=game.installations?.[game.preferredInstallation||0];if(installation?.installed===false)throw Error('Cette installation n’est plus disponible. Choisissez une autre plateforme dans la fiche du jeu.');if(!installation||!allowedLaunch(installation.launch))throw Error('Aucun lancement valide. Choisissez un exécutable dans la fiche du jeu.');
+  const target=installation.launch;
+  if(target.kind==='uri')await shell.openExternal(target.uri);
+  else if(target.kind==='aumid')await new Promise((resolve,reject)=>{const child=spawn('explorer.exe',['shell:AppsFolder\\'+target.aumid],{detached:true,stdio:'ignore',windowsHide:true});child.once('error',reject);child.once('spawn',()=>{child.unref();resolve();});});
+  else if(process.platform==='linux'&&target.file.endsWith('.desktop'))await new Promise((resolve,reject)=>{const child=spawn('gio',['launch',target.file],{stdio:'ignore'});child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('Lancement impossible')));});
+  else{const error=await shell.openPath(target.file);if(error)throw Error(error);}
+  game.lastUsed=Date.now();if(!game.trackingUnsupported)tracker.expect(id);await save();return snapshot();
 }
 async function poll(){
-  if(pollBusy||quitting||updates?.status.phase==='installing')return;pollBusy=true;
-  try{
-    const processes=await listProcesses();
-    await enqueue(async()=>{
-      if(quitting||updates?.status.phase==='installing')return;
-      tracker.reconcile(state.apps,processes);
-      send('usage:state',{running:[...tracker.sessions.keys()],pending:[...tracker.pending.keys()],paused:[...tracker.paused],apps:state.apps.map(a=>({id:a.id,seconds:a.seconds,lastUsed:a.lastUsed}))});
-      if(Date.now()-(poll.lastSave||0)>15000){await save();poll.lastSave=Date.now();}
-    });
-  }catch{send('usage:error','Le suivi des processus est momentanément indisponible.');}finally{pollBusy=false;}
+  if(polling||quitting||updates?.status.phase==='installing')return;polling=true;
+  try{const processes=await listProcesses();await enqueue(async()=>{if(quitting||updates?.status.phase==='installing')return;tracker.reconcile(state.apps,processes);send('usage:state',{running:[...tracker.sessions.keys()],pending:[...tracker.pending.keys()],paused:[...tracker.paused],apps:state.apps.map(a=>({id:a.id,seconds:a.seconds,lastUsed:a.lastUsed}))});if(Date.now()-(poll.lastSave||0)>15000){await save();poll.lastSave=Date.now();}});}catch{send('usage:error','Le suivi des processus est momentanément indisponible.');}finally{polling=false;}
 }
 if(!app.requestSingleInstanceLock())app.quit();
 else app.whenReady().then(async()=>{
   app.setAppUserModelId('com.orbit.launcher');
-  try{state=JSON.parse(await fs.readFile(file(),'utf8'));}
-  catch(error){if(error.code!=='ENOENT'){dialog.showErrorBox('Bibliothèque illisible','Le fichier library.json a été conservé.');app.quit();return;}state={apps:[],categories:['Création','Travail'],theme:'system'};}
-  migrate(state);await Promise.all(state.apps.filter(a=>hasName(a.name)).map(prepare));mergeScan(state,state.apps.filter(a=>a.source==='scan'),randomUUID);cleanLibrary();await save();
-  handle('library',()=>snapshot());
-  handle('scan',async()=>{
-    if(scanAbort)throw Error('Une exploration est déjà en cours');
-    const controller=new AbortController();scanAbort=controller;
-    try{
-      const found=await discover({allDisks:true,signal:controller.signal,exclude:[app.getAppPath(),app.getPath('userData')],onProgress:p=>send('scan:progress',p)});
-      await Promise.all(found.map(prepare));
-      if(controller.signal.aborted||quitting)throw Error('Exploration annulée');
-      return await enqueue(async()=>{
-        if(controller.signal.aborted||quitting||updates?.status.phase==='installing')throw Error('Exploration annulée');
-        const summary=mergeScan(state,found,randomUUID);cleanLibrary();state.scannedOnce=true;state.lastScan=found.scanSummary;icons.clear();await save();
-        return {state:snapshot(),...summary,scanSummary:found.scanSummary};
-      });
-    }catch(error){if(controller.signal.aborted)throw Error('Exploration annulée');throw error;}finally{scanAbort=null;}
-  },false);
-  handle('scanCancel',()=>{scanAbort?.abort();return true;},false);
-  handle('icon',async id=>{const a=item(id);if(!icons.has(id))icons.set(id,applicationIcon(a,app,nativeImage).catch(()=>null));return icons.get(id);},false);
-  handle('add',async()=>{
-    const result=await dialog.showOpenDialog(win,{title:'Choisir une application',properties:['openFile'],filters:process.platform==='win32'?[{name:'Applications',extensions:['exe','lnk']}]:[]});
-    if(result.canceled)return snapshot();
-    return enqueue(async()=>{
-      if(quitting||updates?.status.phase==='installing')throw Error('Orbit prépare son redémarrage');
-      const target=result.filePaths[0];if(!state.apps.some(a=>a.target===target)){const a={id:randomUUID(),target,name:path.basename(target).replace(/\.(exe|lnk|app|desktop|appimage)$/i,''),type:'software',category:'',version:'',seconds:0,favorite:false,hidden:false,source:'manual',overrides:{type:true,category:true,hidden:true}};await prepare(a);state.apps.push(a);}await save();return snapshot();
-    });
-  },false);
-  handle('update',async(id,changes)=>{
-    const a=item(id);a.overrides||={};
-    for(const key of ['type','category','hidden'])if(Object.hasOwn(changes,key))a.overrides[key]=true;
-    if(typeof changes.hidden==='boolean')a.hidden=changes.hidden;
-    if(typeof changes.name==='string'){if(!hasName(changes.name))throw Error('Donnez un nom à l’application');a.name=changes.name.trim().slice(0,120);a.overrides.name=true;}
-    if(['game','software'].includes(changes.type))a.type=changes.type;
-    if(typeof changes.version==='string')a.version=changes.version.slice(0,80);
-    if(changes.category===''||state.categories.includes(changes.category))a.category=changes.category;
-    if(typeof changes.favorite==='boolean')a.favorite=changes.favorite;
-    await save();return snapshot();
-  });
-  handle('remove',async id=>{tracker.sessions.delete(id);tracker.pending.delete(id);tracker.paused.delete(id);icons.delete(id);state.apps=state.apps.filter(a=>a.id!==id);for(const r of state.routines)r.appIds=r.appIds.filter(a=>a!==id);await save();return snapshot();});
-  handle('categories',async(action,name,replacement)=>{categoryChange(state,action,name,replacement);await save();return snapshot();});
-  handle('routines:save',async(id,name,ids)=>{saveRoutine(state,id,name,ids,randomUUID);await save();return snapshot();});
-  handle('routines:delete',async id=>{state.routines=state.routines.filter(r=>r.id!==id);await save();return snapshot();});
-  handle('routines:run',async id=>{const result=await runRoutine(state,id,launch);await save();return {state:snapshot(),...result};});
-  handle('theme',async theme=>{if(['light','dark','system'].includes(theme))state.theme=theme;await save();return snapshot();});
-  handle('launch',async id=>{await launch(id);await save();return snapshot();});
-  updates=new UpdateService({
-    updater:require('electron-updater').autoUpdater,currentVersion:app.getVersion(),isPackaged:app.isPackaged,
-    configured:require('../package.json').orbitUpdates?.configured===true,supported:process.platform!=='linux'||Boolean(process.env.APPIMAGE),
-    beforeInstall:()=>{scanAbort?.abort();return enqueue(async()=>{tracker.checkpoint(state.apps);await save();});},
-    notify:(kind,version)=>{
-      if(!Notification.isSupported())return;
-      const n=new Notification({title:'Mise à jour d’Orbit',body:kind==='available'?`Orbit ${version} est disponible. Ouvrez Orbit pour le télécharger.`:`Orbit ${version} est prêt à être installé.`});notifications.add(n);
-      n.on('click',()=>{if(!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();send('updates:open');}});n.on('close',()=>notifications.delete(n));n.show();
-    }
-  });
+  try{state=JSON.parse(await fs.readFile(file(),'utf8'));}catch(error){if(error.code!=='ENOENT'){dialog.showErrorBox('Bibliothèque illisible','Votre fichier a été conservé.');app.quit();return;}state={apps:[],theme:'dark'};}
+  if(!state.gamingVersion)await fs.writeFile(path.join(app.getPath('userData'),'library-before-gaming.json'),JSON.stringify(state,null,2),{flag:'wx'}).catch(error=>{if(error.code!=='EEXIST')throw error;});
+  migrateGaming(state);state.apps.forEach(processTargets);await save();covers=new CoverService(path.join(app.getPath('userData'),'covers'));
+  handle('library',()=>snapshot());handle('scan',scan,false);handle('scanCancel',()=>{scanController?.abort();return true;},false);
+  handle('window:ready',()=>{rendererReady=true;return true;},false);
+  handle('window:flushed',ok=>{if(!closePending)return false;if(ok===true)finishQuit();else closePending=false;return true;},false);
+  handle('launch',launch);
+  handle('update',async(id,changes)=>{const game=item(id);editGame(game,changes);if(Object.hasOwn(changes,'preferredInstallation')){if(!Number.isInteger(changes.preferredInstallation)||!game.installations[changes.preferredInstallation])throw Error('Installation inconnue');game.preferredInstallation=changes.preferredInstallation;processTargets(game);}await save();return snapshot();});
+  handle('remove',async id=>{item(id);state.apps=state.apps.filter(a=>a.id!==id);tracker.sessions.delete(id);tracker.pending.delete(id);await save();return snapshot();});
+  handle('cover',id=>covers.get(item(id),()=>state.settings.autoCovers),false);
+  handle('coverRefresh',id=>covers.get(item(id),()=>state.settings.autoCovers,true),false);
+  handle('coverChoose',async id=>{const game=item(id),result=await dialog.showOpenDialog(win,{title:'Choisir une pochette',properties:['openFile'],filters:[{name:'Images',extensions:['png','jpg','jpeg','webp']}]});return result.canceled?null:covers.custom(game,result.filePaths[0]);},false);
+  handle('settings',async changes=>{for(const key of ['motion','autoCovers','autoScan'])if(typeof changes[key]==='boolean')state.settings[key]=changes[key];if(['dark','light','system'].includes(changes.theme))state.theme=changes.theme;await save();return snapshot();});
+  handle('theme',async theme=>{if(['dark','light','system'].includes(theme))state.theme=theme;await save();return snapshot();});
+  handle('addFolder',async()=>{const result=await dialog.showOpenDialog(win,{title:'Choisir une bibliothèque de jeux',properties:['openDirectory']});if(!result.canceled)await enqueue(async()=>{if(!state.libraryFolders.includes(result.filePaths[0]))state.libraryFolders.push(result.filePaths[0]);await save();});return snapshot();},false);
+  handle('add',async()=>{const result=await dialog.showOpenDialog(win,{title:'Ajouter un jeu',properties:['openFile'],filters:process.platform==='win32'?[{name:'Jeux',extensions:['exe','lnk']}]:[]});if(result.canceled)return snapshot();return enqueue(async()=>{const target=result.filePaths[0];let executable=target;if(process.platform==='win32'&&target.endsWith('.lnk')){try{executable=shell.readShortcutLink(target).target;}catch{}}
+    const name=path.basename(target).replace(/\.(exe|lnk|app|desktop)$/i,'').trim();if(!name)throw Error('Le jeu doit avoir un nom');const game={id:randomUUID(),name,type:'game',source:'gaming',seconds:0,rating:null,notes:'',favorite:false,progress:'backlog',installations:[{launcher:'Manuel',storeId:target,executable,installDir:path.dirname(target),launch:{kind:'file',file:target}}]};if(!state.apps.some(a=>a.installations.some(i=>i.launch.file===target))){processTargets(game);state.apps.push(game);}await save();return snapshot();});},false);
+  handle('relink',async id=>{const game=item(id),result=await dialog.showOpenDialog(win,{title:'Choisir l’exécutable du jeu',properties:['openFile'],filters:process.platform==='win32'?[{name:'Exécutable',extensions:['exe']}]:[]});if(result.canceled)return snapshot();return enqueue(async()=>{const executable=result.filePaths[0],installation=game.installations[game.preferredInstallation||0];Object.assign(installation,{executable,launch:{kind:'file',file:executable}});processTargets(game);await save();return snapshot();});},false);
+  updates=new UpdateService({updater:require('electron-updater').autoUpdater,currentVersion:app.getVersion(),isPackaged:app.isPackaged,configured:require('../package.json').orbitUpdates?.configured===true,supported:process.platform!=='linux'||Boolean(process.env.APPIMAGE),beforeInstall:()=>{scanController?.abort();return enqueue(async()=>{tracker.checkpoint(state.apps);await save();});},notify:(kind,version)=>{if(!Notification.isSupported())return;const n=new Notification({title:'Mise à jour d’Orbit',body:`Orbit ${version} ${kind==='available'?'est disponible':'est prêt à être installé'}.`});notifications.add(n);n.on('click',()=>{if(!win.isDestroyed()){if(win.isMinimized())win.restore();win.show();win.focus();send('updates:open');}});n.on('close',()=>notifications.delete(n));n.show();}});
   handle('updates:status',()=>updates.snapshot(),false);handle('updates:check',()=>updates.check(),false);handle('updates:download',()=>updates.download(),false);handle('updates:install',()=>updates.install(),false);
-  win=new BrowserWindow({show:!(!app.isPackaged&&process.env.ORBIT_TEST_USER_DATA),width:1320,height:880,minWidth:820,minHeight:600,backgroundColor:'#101214',title:'Orbit',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  win=new BrowserWindow({show:!(!app.isPackaged&&process.env.ORBIT_TEST_USER_DATA),width:1440,height:960,minWidth:900,minHeight:640,backgroundColor:'#101112',title:'Orbit',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',event=>event.preventDefault());updates.on('state',s=>send('updates:state',s));
+  win.on('close',event=>{if(!quitting){event.preventDefault();requestQuit();}});
+  win.webContents.on('render-process-gone',()=>{rendererReady=false;if(closePending)finishQuit();});
   await win.loadFile(path.join(__dirname,'../ui/index.html'));updates.start();void poll();pollTimer=setInterval(()=>void poll(),3000);pollTimer.unref();
+  if(state.settings.autoScan&&!process.env.ORBIT_TEST_USER_DATA)setTimeout(()=>scan().catch(()=>{}),1500).unref();
   app.on('activate',()=>win.show());app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.show();win.focus();});
 });
-app.on('window-all-closed',()=>app.quit());
-app.on('will-quit',()=>{updates?.dispose();clearInterval(pollTimer);});
-app.on('before-quit',event=>{
-  if(quitting||!state)return;event.preventDefault();quitting=true;scanAbort?.abort();clearInterval(pollTimer);
-  enqueue(async()=>{tracker.checkpoint(state.apps);await save();}).then(()=>app.quit(),()=>{quitting=false;dialog.showErrorBox('Enregistrement impossible','Orbit reste ouvert pour conserver votre bibliothèque. Vérifiez l’espace disque.');pollTimer=setInterval(()=>void poll(),3000);});
-});
+app.on('window-all-closed',()=>app.quit());app.on('will-quit',()=>{updates?.dispose();clearInterval(pollTimer);});
+app.on('before-quit',event=>{if(quitting||!state)return;event.preventDefault();requestQuit();});

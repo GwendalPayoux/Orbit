@@ -1,118 +1,126 @@
 const $=selector=>document.querySelector(selector);
-let state={apps:[],categories:[],routines:[],theme:'system',running:[],pending:[]},filter='all',categoryEditing=null,scanning=false;
-const native=Boolean(window.orbit),iconCache=new Map();
-const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const within=(value,parent)=>value===parent||value?.startsWith(parent+'/');
-const demo={apps:[['Stardew Valley','game','Jeux','1.6',12600],['Visual Studio Code','software','Travail','1.95',22320],['Blender','software','Création','4.2',7200],['Hollow Knight','game','Jeux','1.5',18000],['Figma','software','Création','',4200],['Obsidian','software','Travail','1.7',3600]].map((a,i)=>({id:String(i),name:a[0],type:a[1],category:a[2],version:a[3],seconds:a[4],favorite:i<2})),categories:['Création','Travail','Jeux','Jeux/Launchers'],routines:[],theme:'system',running:[],pending:[],scannedOnce:false};
-const hiddenButton=document.createElement('button');hiddenButton.dataset.filter='hidden';$('#navigation').append(hiddenButton);
-const classificationNote=document.createElement('p');classificationNote.className='muted';classificationNote.id='classification-note';
-const visibilityButton=document.createElement('button');visibilityButton.type='button';visibilityButton.id='visibility';$('#edit-form .dialog-actions').before(classificationNote,visibilityButton);
-$('#edit-form>p.muted').textContent='Le temps est mesuré automatiquement tant que le processus reconnu tourne et qu’Orbit reste ouvert. Certains lanceurs intermédiaires ne permettent pas ce suivi.';
-const categoryParent=document.createElement('label');categoryParent.innerHTML='Rubrique parente<select id="category-parent"><option value="">Aucune (rubrique principale)</option></select>';
-$('#category-form .dialog-actions').before(categoryParent);$('#category-name').pattern='[^/]+';
-const headingActions=document.createElement('div');headingActions.className='heading-actions';$('.heading').append(headingActions);headingActions.append($('#add'));
-const rescan=document.createElement('button');rescan.id='rescan';rescan.textContent='↻ Explorer mes disques';headingActions.prepend(rescan);
-const scanProgress=document.createElement('p');scanProgress.id='scan-progress';scanProgress.className='muted';scanProgress.setAttribute('role','status');$('.heading').after(scanProgress);
-const routinesSection=document.createElement('section');routinesSection.id='routines';routinesSection.innerHTML='<div class="library-title"><h2>Mes routines</h2><button id="new-routine" type="button">+ Créer une routine</button></div><p class="muted">Lancez vos outils ensemble, en un clic.</p><div id="routine-cards"></div>';
-$('.library').before(routinesSection);
-const routineDialog=document.createElement('dialog');routineDialog.id='routine-dialog';routineDialog.innerHTML='<form id="routine-form"><div class="dialog-heading"><h2>Votre routine</h2><button id="routine-close" type="button" aria-label="Fermer">×</button></div><input id="routine-id" type="hidden"><label>Nom<input id="routine-name" required maxlength="80" placeholder="Ex. Session de création"></label><p class="muted">Sélectionnez les applications à ouvrir ensemble (40 maximum).</p><div id="routine-apps"></div><p id="routine-error" role="alert"></p><div class="dialog-actions"><button id="routine-delete" type="button" class="danger">Supprimer</button><button type="submit" class="primary">Enregistrer</button></div></form>';document.body.append(routineDialog);
-function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,7000);}
-function normalizeState(s){s.apps=(s.apps||[]).filter(a=>typeof a.name==='string'&&/[\p{L}\p{N}]/u.test(a.name)&&!['undefined','null','sans nom'].includes(a.name.trim().toLowerCase()));s.routines||=[];s.pending||=[];s.running||=[];s.paused||=[];s.categories||=[];return s;}
+const native=Boolean(window.orbit),escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const progressLabels={backlog:'À jouer',playing:'En cours',completed:'Terminé',paused:'En pause',dropped:'Abandonné'};
+let state={apps:[],settings:{motion:true,autoCovers:true,autoScan:true},libraryFolders:[],running:[],pending:[],theme:'dark'},filter='all',sourceFilter='',detailId=null,scanning=false,noteTimer,featuredId=null;
+const coverCache=new Map(),coverJobs=new Map();let coverObserver;
+const demoGames=[['Elden Ring','1245620','Steam',9.4],['Hollow Knight','367520','Steam',24.5],['Cyberpunk 2077','1091500','GOG',12.1],['Red Dead Redemption 2','1174180','Epic Games',3.2],['Stardew Valley','413150','Steam',47],['Forza Horizon 5','1551360','Xbox',5.6]];
+const demo={gamingVersion:1,theme:'dark',settings:{motion:true,autoCovers:true,autoScan:false},libraryFolders:[],running:[],pending:[],scannedOnce:true,apps:demoGames.map((a,i)=>({id:'demo-'+i,name:a[0],steamAppId:a[1],seconds:a[3]*3600,lastUsed:Date.now()-i*86400000,favorite:i===0||i===2,rating:[5,5,4,null,5,4][i],notes:'',progress:i===1?'completed':i===0?'playing':'backlog',installations:[{launcher:a[2],storeId:a[1],installDir:'Aperçu interactif',launch:{kind:'file'}}]}))};
+function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6000);}
+function normalize(s){s.apps=(s.apps||[]).filter(a=>a.name?.trim()&&a.type!=='software'&&a.installed!==false);s.running||=[];s.pending||=[];s.paused||=[];s.settings={motion:true,autoCovers:true,autoScan:true,...s.settings};s.libraryFolders||=[];return s;}
 async function call(method,...args){
   try{
-    if(native){if(method==='saveRoutine'||method==='runRoutine'||method==='deleteRoutine')return await window.orbit[method](...args);return await window.orbit[method](...args);}
-    if(method==='library')return normalizeState(JSON.parse(localStorage.getItem('orbit-preview')||'null')||structuredClone(demo));
-    if(['scan','add','launch','runRoutine'].includes(method)){toast('Aperçu web : cette action est disponible dans l’application de bureau.');return method==='scan'?{state,added:0}:method==='runRoutine'?{state,launched:0,errors:[]}:state;}
+    if(native)return await window.orbit[method](...args);
+    if(method==='library')return JSON.parse(localStorage.getItem('orbit-gaming-preview')||'null')||structuredClone(demo);
+    if(['launch','scan','add','addFolder','relink','coverChoose'].includes(method)){toast('Aperçu web : cette action est disponible dans l’application de bureau.');return method==='scan'?{state,summary:{found:state.apps.length,volumes:0,warnings:[]},added:0}:state;}
     if(method==='update')Object.assign(state.apps.find(a=>a.id===args[0]),args[1]);
-    if(method==='remove'){state.apps=state.apps.filter(a=>a.id!==args[0]);for(const r of state.routines)r.appIds=r.appIds.filter(id=>id!==args[0]);}
-    if(method==='theme')state.theme=args[0];
-    if(method==='categories'){
-      const [action,name,next]=args;const affected=state.categories.filter(c=>within(c,name));const map=c=>action==='delete'?'':next+c.slice(name.length);
-      if(action==='add'&&!state.categories.includes(name))state.categories.push(name);
-      if(action==='rename'){state.categories=state.categories.map(c=>affected.includes(c)?map(c):c);state.apps.forEach(a=>{if(within(a.category,name))a.category=map(a.category);});}
-      if(action==='delete'){state.categories=state.categories.filter(c=>!affected.includes(c));state.apps.forEach(a=>{if(within(a.category,name))a.category='';});}
-    }
-    if(method==='saveRoutine'){const [id,name,ids]=args;const existing=state.routines.find(r=>r.id===id);if(existing)Object.assign(existing,{name,appIds:ids});else state.routines.push({id:crypto.randomUUID(),name,appIds:ids});}
-    if(method==='deleteRoutine')state.routines=state.routines.filter(r=>r.id!==args[0]);
-    localStorage.setItem('orbit-preview',JSON.stringify(state));return state;
-  }catch(error){toast(error.message);return null;}
+    if(method==='settings'){const changes={...args[0]};if(changes.theme){state.theme=changes.theme;delete changes.theme;}Object.assign(state.settings,changes);}
+    if(method==='remove')state.apps=state.apps.filter(a=>a.id!==args[0]);
+    localStorage.setItem('orbit-gaming-preview',JSON.stringify(state));return structuredClone(state);
+  }catch(error){toast(error.message||'Cette action n’a pas pu aboutir.');return null;}
 }
-function duration(seconds){seconds=Math.floor(seconds||0);return seconds<60?'Moins d’une minute':seconds<3600?`${Math.floor(seconds/60)} min`:`${Math.floor(seconds/3600)} h ${Math.floor(seconds%3600/60)} min`;}
-function applyTheme(){document.body.classList.toggle('light',state.theme==='light'||state.theme==='system'&&matchMedia('(prefers-color-scheme: light)').matches);$('#theme').value=state.theme;}
-function orderedCategories(){return [...state.categories].sort((a,b)=>a.localeCompare(b,'fr'));}
-function render(){
-  normalizeState(state);applyTheme();$('#total').textContent=state.apps.filter(a=>!a.hidden).length;
-  hiddenButton.textContent=`◌ Applications masquées (${state.apps.filter(a=>a.hidden).length})`;
-  $('.hero').hidden=Boolean(state.scannedOnce);rescan.hidden=!state.scannedOnce&&!scanning;
-  $('#categories').innerHTML=orderedCategories().map(c=>`<div class="category-row ${c.includes('/')?'subcategory':''}"><button data-category="${escape(c)}" class="${filter==='category:'+c?'active':''}" title="${escape(c.replaceAll('/',' / '))}">${c.includes('/')?'↳':'◌'} ${escape(c.split('/').pop())}</button><button data-edit-category="${escape(c)}" aria-label="Modifier ${escape(c)}">⋯</button></div>`).join('');
-  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));
-  $('#view-title').textContent=filter.startsWith('category:')?filter.slice(9).replaceAll('/',' / '):({all:'Bibliothèque',game:'Jeux',software:'Logiciels',favorites:'Favoris',hidden:'Applications masquées'})[filter];
+function accept(next){state=normalize(next);render();}
+async function patch(id,changes){const next=await call('update',id,changes);if(next){accept(next);if(detailId===id)renderDetailStats();return true;}return false;}
+function duration(seconds){if(!seconds)return 'Pas encore joué';return seconds<3600?`${Math.max(1,Math.floor(seconds/60))} min de jeu`:`${(seconds/3600).toLocaleString('fr-FR',{maximumFractionDigits:1})} h de jeu`;}
+function platforms(a){return [...new Set((a.installations||[]).filter(i=>i.installed!==false).map(i=>i.launcher))];}
+function lastPlayed(a){if(!a.lastUsed)return 'À découvrir';const days=Math.floor((Date.now()-a.lastUsed)/86400000);return days===0?'Joué aujourd’hui':days===1?'Joué hier':`Il y a ${days} jours`;}
+function filtered(){
   const query=$('#search').value.toLocaleLowerCase('fr');
-  const apps=state.apps.filter(a=>(filter==='hidden'?a.hidden:!a.hidden&&(filter==='all'||filter==='game'&&(a.type==='game'||within(a.category,'Jeux'))||filter==='software'&&a.type==='software'||filter==='favorites'&&a.favorite||filter.startsWith('category:')&&within(a.category,filter.slice(9))))&&a.name.toLocaleLowerCase('fr').includes(query));
-  apps.sort((a,b)=>$('#sort').value==='time'?b.seconds-a.seconds:$('#sort').value==='recent'?(b.lastUsed||0)-(a.lastUsed||0):a.name.localeCompare(b.name,'fr'));
-  $('#count').textContent=`${apps.length} application${apps.length!==1?'s':''}`;
-  $('#footer-count').textContent=native?`${state.apps.length} applications · Données conservées sur cet ordinateur`:'Aperçu interactif · Applications de démonstration';
-  $('#apps').innerHTML=apps.map(a=>`<article class="card" data-app="${escape(a.id)}"><div class="cover"><span class="initials" aria-hidden="true">${escape(a.name.slice(0,2).toUpperCase())}</span><button class="favorite" data-favorite="${escape(a.id)}" aria-label="${a.favorite?'Retirer des':'Ajouter aux'} favoris" aria-pressed="${a.favorite}">${a.favorite?'★':'☆'}</button></div><div class="card-body"><div class="card-title"><h3>${escape(a.name)}</h3><button class="edit" data-edit="${escape(a.id)}" aria-label="Modifier ${escape(a.name)}">⋯</button></div><p class="metadata">${a.type==='game'?'Jeu':'Logiciel'}${a.category?' · '+escape(a.category.replaceAll('/',' / ')):''}</p><div class="card-bottom"><span data-usage="${escape(a.id)}">${duration(a.seconds)}</span><button class="launch" data-launch="${escape(a.id)}">▷ Lancer</button></div></div></article>`).join('');
-  for(const a of apps)loadIcon(a.id);
-  renderUsage();renderRoutines();
-  $('#empty').hidden=Boolean(apps.length);$('#empty h3').textContent=state.apps.length?'Aucune application trouvée.':'Un peu d’espace pour vos envies.';
-  $('#empty p').textContent=filter==='hidden'?'Les utilitaires et exécutables à vérifier restent accessibles ici.':state.apps.length?'Modifiez votre recherche ou vos filtres.':'Explorez vos disques ou ajoutez votre première application.';
+  const games=state.apps.filter(a=>(!sourceFilter||platforms(a).includes(sourceFilter))&&(filter!=='favorites'||a.favorite)&&(filter!=='completed'||a.progress==='completed')&&(filter!=='recent'||a.lastUsed)&&a.name.toLocaleLowerCase('fr').includes(query));
+  const mode=filter==='recent'?'recent':$('#sort').value;
+  return games.sort((a,b)=>mode==='az'?a.name.localeCompare(b.name,'fr'):mode==='za'?b.name.localeCompare(a.name,'fr'):mode==='rating'?(b.rating||0)-(a.rating||0)||a.name.localeCompare(b.name,'fr'):mode==='time'?(b.seconds||0)-(a.seconds||0):(b.lastUsed||0)-(a.lastUsed||0)||a.name.localeCompare(b.name,'fr'));
+}
+function applyTheme(){document.body.classList.toggle('light',state.theme==='light'||state.theme==='system'&&matchMedia('(prefers-color-scheme: light)').matches);document.body.classList.toggle('reduce-motion',!state.settings.motion);$('#theme').value=state.theme||'dark';$('#motion').checked=state.settings.motion;$('#auto-covers').checked=state.settings.autoCovers;$('#auto-scan').checked=state.settings.autoScan;}
+function render(){
+  applyTheme();$('#total').textContent=state.apps.length;const sources=[...new Set(state.apps.flatMap(platforms))].sort();$('#source-total').textContent=sources.length;
+  $('#sources').innerHTML=sources.map(source=>`<button class="source-button ${sourceFilter===source?'active':''}" data-source="${escape(source)}"><span class="store-icon" aria-hidden="true">${escape(source==='Epic Games'?'EP':source==='Battle.net'?'B':source.slice(0,1))}</span><span>${escape(source)}</span><span class="source-count">${state.apps.filter(a=>platforms(a).includes(source)).length}</span></button>`).join('');
+  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter&&!sourceFilter));
+  const label=sourceFilter||({all:'Tous les jeux',recent:'Récemment joués',favorites:'Favoris',completed:'Terminés'})[filter];$('#breadcrumb-view').textContent=label;$('#view-title').textContent=filter==='all'&&!sourceFilter?'Votre collection':label;
+  const games=filtered();$('#count').textContent=games.length;$('#collection-description').textContent=sourceFilter?`Votre bibliothèque ${sourceFilter}.`:'Des mondes à explorer, à votre rythme.';
+  coverObserver?.disconnect();
+  $('#games').innerHTML=games.map(a=>`<article class="game-card card" data-card="${escape(a.id)}"><div class="card-media"><button class="game-open" data-open="${escape(a.id)}" aria-label="Ouvrir la fiche de ${escape(a.name)}"><span class="cover-placeholder" aria-hidden="true">${escape(a.name.slice(0,2).toUpperCase())}</span><img class="game-cover" data-cover="${escape(a.id)}" alt="" loading="lazy"></button><button class="favorite" data-favorite="${escape(a.id)}" aria-label="${a.favorite?'Retirer des':'Ajouter aux'} favoris" aria-pressed="${Boolean(a.favorite)}">${a.favorite?'★':'☆'}</button><span class="source-tag">${escape(platforms(a)[0]||'Manuel')}</span><button class="play-overlay" data-play="${escape(a.id)}" aria-label="Jouer à ${escape(a.name)}">▷</button></div><button class="game-title" data-open="${escape(a.id)}">${escape(a.name)}</button><div class="card-meta"><span data-usage="${escape(a.id)}">${lastPlayed(a)}</span><span class="card-stars" aria-label="${a.rating?a.rating+' sur 5':'Pas encore noté'}">${a.rating?'★'.repeat(a.rating):''}</span></div></article>`).join('');
+  coverObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){loadCover(entry.target.dataset.cover);coverObserver.unobserve(entry.target);}},{rootMargin:'150px'});document.querySelectorAll('[data-cover]').forEach(img=>coverObserver.observe(img));
+  $('#empty').hidden=games.length>0;$('#empty-message').textContent=state.apps.length?'Aucun jeu ne correspond à ces filtres. Modifiez la recherche ou la plateforme.':'Synchronisez vos bibliothèques pour retrouver les jeux installés sur vos disques.';$('#empty-scan').hidden=state.apps.length>0;
+  $('#library-summary').textContent=native?`${state.apps.length} jeu${state.apps.length!==1?'x':''} · ${sources.length} plateforme${sources.length!==1?'s':''} · Bibliothèque locale`:'Aperçu interactif · Jeux d’exemple';
+  renderFeatured();renderUsage();
+}
+function renderFeatured(){
+  const a=filtered().sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0))[0];$('#featured').hidden=!a;if(!a)return;
+  if(featuredId!==a.id){featuredId=a.id;$('#featured-art').classList.remove('loaded');$('#featured-art').removeAttribute('src');}
+  $('#featured-name').textContent=a.name;$('#featured-name').title=a.name;$('#featured-source').textContent=platforms(a).join(' · ');$('#featured-meta').textContent=`${duration(a.seconds)}  ·  ${progressLabels[a.progress||'backlog']}`;
+  $('#featured-play').dataset.play=a.id;$('#featured-info').dataset.open=a.id;loadCover(a.id);
 }
 function renderUsage(){
-  for(const a of state.apps){const label=document.querySelector(`[data-usage="${CSS.escape(a.id)}"]`),button=document.querySelector(`[data-launch="${CSS.escape(a.id)}"]`);if(!label||!button)continue;
-    const running=state.running.includes(a.id),pending=state.pending.includes(a.id),paused=state.paused.includes(a.id);label.textContent=`${running?'● ':''}${duration(a.seconds)}${paused?' · Suivi suspendu':a.trackingUnsupported?' · Suivi indisponible':''}`;label.classList.toggle('running',running);button.textContent=running?'En cours':pending?'Démarrage…':'▷ Lancer';button.disabled=running||pending;
+  for(const a of state.apps){const running=state.running.includes(a.id),pending=state.pending.includes(a.id);const el=document.querySelector(`[data-usage="${CSS.escape(a.id)}"]`);if(el){el.textContent=running?'En cours de jeu':lastPlayed(a);if(running){const dot=document.createElement('i');dot.className='running-dot';el.prepend(dot);}}
+    document.querySelectorAll(`[data-play="${CSS.escape(a.id)}"]`).forEach(b=>{b.disabled=running||pending;if(b.id==='featured-play'||b.id==='detail-play')b.textContent=running?'En cours de jeu':pending?'Démarrage…':'▷ Jouer';});
   }
+  if(detailId)renderDetailStats();
 }
-function loadIcon(id){
-  if(!window.orbit?.icon)return;
-  if(!iconCache.has(id))iconCache.set(id,window.orbit.icon(id).catch(()=>null));
-  iconCache.get(id).then(data=>{
-    if(!data?.startsWith('data:image/png;base64,'))return;const cover=document.querySelector(`[data-app="${CSS.escape(id)}"] .cover`);if(!cover||cover.querySelector('img'))return;
-    const img=document.createElement('img');img.alt='';img.className='app-icon';img.hidden=true;img.onload=()=>{const initial=cover.querySelector('.initials');if(initial)initial.hidden=true;img.hidden=false;};img.onerror=()=>img.remove();img.src=data;cover.prepend(img);
-  });
+async function loadCover(id,refresh=false){
+  if(!refresh&&coverCache.has(id)){applyCover(id,coverCache.get(id));return;}
+  if(coverJobs.has(id))return coverJobs.get(id);
+  const game=state.apps.find(a=>a.id===id);if(!game)return;
+  const task=(async()=>{
+    let cover=null;
+    if(native)cover=await call(refresh?'coverRefresh':'cover',id);
+    else if(game.steamAppId&&state.settings.autoCovers)cover={data:`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${game.steamAppId}/library_600x900.jpg`,source:'Steam'};
+    coverCache.set(id,cover);applyCover(id,cover);
+  })();coverJobs.set(id,task);try{await task;}finally{coverJobs.delete(id);}
 }
-function renderRoutines(){
-  $('#routine-cards').innerHTML=state.routines.length?state.routines.map(r=>`<article class="routine-card"><div><h3>${escape(r.name)}</h3><p>${r.appIds.length} application(s)</p></div><button data-routine-run="${escape(r.id)}" class="primary" ${r.appIds.length?'':'disabled'}>▷ Activer</button><button data-routine-edit="${escape(r.id)}" aria-label="Modifier ${escape(r.name)}">⋯</button></article>`).join(''):'<p class="routine-empty muted">Créez une routine pour votre travail, vos jeux ou vos projets.</p>';
+function applyCover(id,cover){
+  if(!cover?.data)return;
+  const image=document.querySelector(`[data-cover="${CSS.escape(id)}"]`);if(image&&image.src!==cover.data){image.onload=()=>image.classList.add('loaded');image.onerror=()=>{image.classList.remove('loaded');image.removeAttribute('src');};image.src=cover.data;}
+  if(featuredId===id){const art=$('#featured-art');if(art.src!==cover.data){art.onload=()=>art.classList.add('loaded');art.onerror=()=>art.classList.remove('loaded');art.src=cover.data;}}
+  if(detailId===id){const art=$('#detail-cover');art.hidden=false;art.onerror=()=>art.hidden=true;art.src=cover.data;$('#cover-credit').textContent=`Visuel : ${cover.source||'bibliothèque locale'}`;}
 }
-async function update(method,...args){const result=await call(method,...args);if(result){state=normalizeState(result);render();return true;}return false;}
-document.addEventListener('click',async event=>{
-  const b=event.target.closest('button');if(!b)return;
-  if(b.dataset.filter){filter=b.dataset.filter;render();}
-  if(b.dataset.category){filter='category:'+b.dataset.category;render();}
-  if(b.dataset.editCategory)openCategory(b.dataset.editCategory);
-  if(b.dataset.favorite){const a=state.apps.find(a=>a.id===b.dataset.favorite);await update('update',a.id,{favorite:!a.favorite});}
-  if(b.dataset.launch){b.disabled=true;await update('launch',b.dataset.launch);b.disabled=false;renderUsage();}
-  if(b.dataset.edit){const a=state.apps.find(a=>a.id===b.dataset.edit);$('#edit-id').value=a.id;$('#edit-name').value=a.name;$('#edit-type').value=a.type;$('#edit-category').innerHTML='<option value="">Sans rubrique</option>'+orderedCategories().map(c=>`<option value="${escape(c)}">${escape(c.replaceAll('/',' / '))}</option>`).join('');$('#edit-category').value=a.category;classificationNote.textContent=a.classification?`Pré-tri : ${a.classification.reason}. ${a.classification.confidence==='low'?'À vérifier.':''}`:'Application ajoutée ou classée manuellement.';visibilityButton.textContent=a.hidden?'Afficher dans la bibliothèque':'Masquer de la bibliothèque';$('#editor').showModal();}
-  if(b.dataset.routineEdit)openRoutine(b.dataset.routineEdit);
-  if(b.dataset.routineRun){b.disabled=true;const result=await call('runRoutine',b.dataset.routineRun);if(result){state=normalizeState(result.state);render();toast(result.errors.length?`${result.launched} application(s) lancée(s). Échec : ${result.errors.map(e=>e.name).join(', ')}.`:`${result.launched} application(s) prête(s).`);}b.disabled=false;}
+function openGame(id){
+  const a=state.apps.find(a=>a.id===id);if(!a)return;detailId=id;$('#detail-name').textContent=a.name;$('#detail-source').textContent=platforms(a).join(' / ');$('#game-notes').value=a.notes||'';$('#save-state').textContent='';$('#detail-placeholder').textContent=a.name.slice(0,2).toUpperCase();$('#detail-cover').hidden=true;$('#detail-cover').removeAttribute('src');$('#cover-credit').textContent='';
+  $('#preferred-installation').innerHTML=(a.installations||[]).map((i,n)=>i.installed===false?'':`<option value="${n}">${escape(i.launcher)}</option>`).join('');$('#preferred-installation').value=a.preferredInstallation||0;$('#installation-choice').hidden=(a.installations?.filter(i=>i.installed!==false).length||0)<2;
+  $('#detail-play').dataset.play=id;$('#detail-favorite').dataset.fav=id;$('#install-location').textContent=a.installations?.[a.preferredInstallation||0]?.installDir||'Emplacement personnalisé';
+  renderDetailStats();applyCover(id,coverCache.get(id));loadCover(id);$('#game-dialog').showModal();
+}
+function renderDetailStats(){
+  const a=state.apps.find(a=>a.id===detailId);if(!a)return;$('#detail-time').textContent=`${duration(a.seconds)} · ${lastPlayed(a)}`;$('#game-progress').value=a.progress||'backlog';$('#detail-favorite').textContent=a.favorite?'★ Favori':'☆ Favori';
+  $('#install-location').textContent=a.installations?.[a.preferredInstallation||0]?.installDir||'Emplacement personnalisé';
+  $('#rating').innerHTML=[1,2,3,4,5].map(n=>`<button type="button" class="${a.rating>=n?'selected':''}" data-rate="${n}" aria-label="${n} étoile${n>1?'s':''} sur 5" aria-pressed="${a.rating===n}">★</button>`).join('');$('#clear-rating').hidden=!a.rating;
+  const running=state.running.includes(a.id),pending=state.pending.includes(a.id);$('#detail-play').disabled=running||pending;$('#detail-play').textContent=running?'En cours de jeu':pending?'Démarrage…':'▷ Jouer';
+}
+async function saveNotes(){clearTimeout(noteTimer);const id=detailId;if(!id)return true;const a=state.apps.find(a=>a.id===id),notes=$('#game-notes').value;if(a?.notes===notes)return true;$('#save-state').textContent='Enregistrement…';const ok=await patch(id,{notes});if(detailId===id)$('#save-state').textContent=ok?($('#game-notes').value===notes?'Enregistré':'Modifications en cours…'):'Échec de l’enregistrement';return ok;}
+async function closeGame(){if(await saveNotes()){$('#game-dialog').close();detailId=null;}}
+$('#game-notes').addEventListener('input',()=>{clearTimeout(noteTimer);$('#save-state').textContent='Modifications en cours…';noteTimer=setTimeout(saveNotes,650);});$('#close-game').onclick=closeGame;$('#game-dialog').addEventListener('cancel',e=>{e.preventDefault();void closeGame();});
+async function launchGame(id){const next=await call('launch',id);if(next)accept(next);}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.open)openGame(b.dataset.open);
+  if(b.dataset.play){b.disabled=true;await launchGame(b.dataset.play);renderUsage();}
+  if(b.dataset.filter){filter=b.dataset.filter;sourceFilter='';render();}
+  if(b.dataset.source){sourceFilter=sourceFilter===b.dataset.source?'':b.dataset.source;filter='all';render();}
+  if(b.dataset.favorite){const a=state.apps.find(a=>a.id===b.dataset.favorite);await patch(a.id,{favorite:!a.favorite});}
+  if(b.dataset.rate&&detailId){const a=state.apps.find(a=>a.id===detailId),rating=Number(b.dataset.rate);await patch(detailId,{rating:a.rating===rating?null:rating});}
 });
-$('#search').addEventListener('input',render);$('#sort').addEventListener('change',render);$('#theme').addEventListener('change',()=>update('theme',$('#theme').value));matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyTheme);
-$('#grid-view').onclick=()=>setView(false);$('#list-view').onclick=()=>setView(true);
-function setView(list){$('#apps').classList.toggle('list',list);$('#grid-view').setAttribute('aria-pressed',!list);$('#list-view').setAttribute('aria-pressed',list);}
-$('#add').onclick=$('#empty-add').onclick=()=>update('add');
-async function scan(){
-  if(scanning){await call('scanCancel');return;}scanning=true;$('#scan').textContent='Annuler l’exploration';rescan.hidden=false;rescan.textContent='Annuler l’exploration';scanProgress.textContent='Recherche sur les disques accessibles…';
-  const result=await call('scan');scanning=false;
-  if(result){state=normalizeState(result.state);iconCache.clear();render();if(native){const s=result.scanSummary;toast(`${result.added} nouvelle(s) application(s), ${result.hidden||0} masquée(s). ${s?.roots.length||0} disque(s) ou volume(s), ${s?.unreadable||0} dossier(s) inaccessible(s).`);}}
-  $('#scan').textContent='Explorer mon ordinateur ↗';rescan.textContent='↻ Explorer mes disques';rescan.hidden=!state.scannedOnce;scanProgress.textContent='';
-}
-$('#scan').onclick=rescan.onclick=scan;
-visibilityButton.onclick=async()=>{const a=state.apps.find(a=>a.id===$('#edit-id').value);if(await update('update',a.id,{hidden:!a.hidden}))$('#editor').close();};
-$('#close-editor').onclick=()=>$('#editor').close();$('#edit-form').onsubmit=async e=>{e.preventDefault();if(await update('update',$('#edit-id').value,{name:$('#edit-name').value,type:$('#edit-type').value,category:$('#edit-category').value}))$('#editor').close();};
-$('#remove').onclick=async()=>{if(await update('remove',$('#edit-id').value)){$('#editor').close();toast('Application retirée. Elle reste installée sur votre ordinateur.');}};
-function openCategory(name=null){categoryEditing=name;$('#category-title').textContent=name?'Modifier la rubrique':'Nouvelle rubrique';$('#category-name').value=name?.split('/').pop()||'';$('#delete-category').hidden=!name;$('#category-parent').innerHTML='<option value="">Aucune (rubrique principale)</option>'+orderedCategories().filter(c=>!name||!within(c,name)).map(c=>`<option value="${escape(c)}">${escape(c.replaceAll('/',' / '))}</option>`).join('');$('#category-parent').value=name?.includes('/')?name.slice(0,name.lastIndexOf('/')):'';$('#category-dialog').showModal();}
-$('#new-category').onclick=()=>openCategory();$('#cancel-category').onclick=()=>$('#category-dialog').close();
-$('#category-form').onsubmit=async e=>{e.preventDefault();const leaf=$('#category-name').value.trim(),parent=$('#category-parent').value,name=parent?parent+'/'+leaf:leaf;if(!leaf||leaf.includes('/'))return;if(state.categories.includes(name)&&name!==categoryEditing){toast('Cette rubrique existe déjà.');return;}if(await update('categories',categoryEditing?'rename':'add',categoryEditing||name,name)){if(filter.startsWith('category:')&&categoryEditing&&within(filter.slice(9),categoryEditing)){filter='category:'+name+filter.slice(9+categoryEditing.length);render();}$('#category-dialog').close();}};
-$('#delete-category').onclick=async()=>{const deleted=categoryEditing;if(await update('categories','delete',deleted)){if(filter.startsWith('category:')&&within(filter.slice(9),deleted)){filter='all';render();}$('#category-dialog').close();toast('Rubrique et sous-rubriques supprimées. Leurs applications restent dans la bibliothèque.');}};
-function openRoutine(id=''){
-  const r=state.routines.find(r=>r.id===id);$('#routine-id').value=id;$('#routine-name').value=r?.name||'';$('#routine-delete').hidden=!r;$('#routine-error').textContent='';
-  $('#routine-apps').innerHTML=state.apps.filter(a=>!a.hidden||r?.appIds.includes(a.id)).sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(a=>`<label><input type="checkbox" name="routine-app" value="${escape(a.id)}" ${r?.appIds.includes(a.id)?'checked':''}> ${escape(a.name)}</label>`).join('');routineDialog.showModal();
-}
-$('#new-routine').onclick=()=>openRoutine();$('#routine-close').onclick=()=>routineDialog.close();
-$('#routine-form').onsubmit=async e=>{e.preventDefault();const ids=[...document.querySelectorAll('[name="routine-app"]:checked')].map(i=>i.value);if(!ids.length||ids.length>40){$('#routine-error').textContent='Sélectionnez entre 1 et 40 applications.';return;}if(await update('saveRoutine',$('#routine-id').value,$('#routine-name').value.trim(),ids))routineDialog.close();};
-$('#routine-delete').onclick=async()=>{if(await update('deleteRoutine',$('#routine-id').value))routineDialog.close();};
-if(window.orbit?.onScanProgress)window.orbit.onScanProgress(p=>{scanProgress.textContent=p.phase==='metadata'?`Analyse des métadonnées de ${p.found} exécutables…`:`${p.folders||0} dossiers explorés · ${p.found||0} fichiers candidats · ${p.unreadable||0} dossiers inaccessibles`;});
-const usageNotice=document.createElement('p');usageNotice.id='usage-notice';usageNotice.setAttribute('role','status');$('.library').prepend(usageNotice);
-if(window.orbit?.onUsageError)window.orbit.onUsageError(message=>{usageNotice.textContent=message;});
-if(window.orbit?.onUsage)window.orbit.onUsage(s=>{usageNotice.textContent='';state.running=s.running;state.pending=s.pending;state.paused=s.paused||[];for(const usage of s.apps){const a=state.apps.find(a=>a.id===usage.id);if(a)Object.assign(a,usage);}renderUsage();});
-call('library').then(result=>{if(result){state=normalizeState(result);render();}});
+$('#detail-favorite').onclick=async()=>{const a=state.apps.find(a=>a.id===detailId);if(a)await patch(a.id,{favorite:!a.favorite});};$('#clear-rating').onclick=()=>patch(detailId,{rating:null});$('#game-progress').onchange=()=>patch(detailId,{progress:$('#game-progress').value});
+$('#preferred-installation').onchange=()=>patch(detailId,{preferredInstallation:Number($('#preferred-installation').value)});
+$('#choose-cover').onclick=async()=>{const cover=await call('coverChoose',detailId);if(cover?.data){coverCache.set(detailId,cover);applyCover(detailId,cover);}};
+$('#refresh-cover').onclick=async()=>{const id=detailId;$('#refresh-cover').disabled=true;await loadCover(id,true);$('#refresh-cover').disabled=false;if(!coverCache.get(id))toast('Aucune pochette trouvée avec certitude. Vous pouvez choisir une image.');};
+$('#relink').onclick=async()=>{const next=await call('relink',detailId);if(next)accept(next);};
+$('#remove-game').onclick=async()=>{const id=detailId;if(!await saveNotes())return;const next=await call('remove',id);if(next){$('#game-dialog').close();detailId=null;accept(next);toast('Jeu retiré de la bibliothèque. Il reste installé sur votre PC.');}};
+function scanningState(active,message=''){scanning=active;$('#scan').textContent=active?'× Annuler l’analyse':'↻ Synchroniser mes jeux';$('#scan-progress').textContent=message;}
+async function scan(){if(scanning){await call('scanCancel');return;}scanningState(true,'Recherche de vos bibliothèques…');const result=await call('scan');scanningState(false);if(result?.state){accept(result.state);if(native)toast(`${result.added} nouveau(x) jeu(x) · ${result.summary?.volumes||0} volume(s) analysé(s).${result.summary?.warnings?.length?' Certains emplacements sont inaccessibles.':''}`);}}
+$('#scan').onclick=$('#empty-scan').onclick=scan;$('#add').onclick=$('#empty-add').onclick=async()=>{const next=await call('add');if(next)accept(next);};
+$('#search').oninput=render;$('#sort').onchange=render;$('#list-view').onclick=()=>{const list=$('#games').classList.toggle('list');$('#list-view').setAttribute('aria-pressed',String(list));};
+$('#open-settings').onclick=()=>{renderFolders();$('#settings-dialog').showModal();};$('#close-settings').onclick=()=>$('#settings-dialog').close();
+function renderFolders(){$('#library-folders').innerHTML=state.libraryFolders.map(p=>`<p>${escape(p)}</p>`).join('');}
+$('#add-folder').onclick=async()=>{const next=await call('addFolder');if(next){accept(next);renderFolders();toast('Dossier ajouté. Synchronisez vos jeux pour le parcourir.');}};
+async function setting(changes){const next=await call('settings',changes);if(next)accept(next);}
+$('#theme').onchange=()=>setting({theme:$('#theme').value});$('#motion').onchange=()=>setting({motion:$('#motion').checked});$('#auto-covers').onchange=()=>{coverCache.clear();void setting({autoCovers:$('#auto-covers').checked});};$('#auto-scan').onchange=()=>setting({autoScan:$('#auto-scan').checked});
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let parallaxFrame=0;
+document.addEventListener('pointermove',e=>{if(!state.settings.motion||reduceMotion.matches||parallaxFrame)return;parallaxFrame=requestAnimationFrame(()=>{document.documentElement.style.setProperty('--mx',`${(e.clientX/innerWidth-.5)*35}px`);document.documentElement.style.setProperty('--my',`${(e.clientY/innerHeight-.5)*25}px`);parallaxFrame=0;});});
+matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyTheme);
+window.addEventListener('pagehide',()=>{if(detailId)void saveNotes();});
+window.orbitFlushNotes=saveNotes;
+if(window.orbit?.onBeforeClose)window.orbit.onBeforeClose(async()=>{const ok=await saveNotes();try{await window.orbit.closeReady(ok);}catch{}});
+if(window.orbit?.onLibrary)window.orbit.onLibrary(accept);
+if(window.orbit?.onScanProgress)window.orbit.onScanProgress(p=>scanningState(true,p.message||'Lecture des installations…'));
+if(window.orbit?.onScanFinished)window.orbit.onScanFinished(result=>{scanningState(false);if(result.state)accept(result.state);if(result.error)toast(result.error);});
+if(window.orbit?.onUsage)window.orbit.onUsage(s=>{state.running=s.running||[];state.pending=s.pending||[];state.paused=s.paused||[];let recentChanged=false;for(const value of s.apps||[]){const a=state.apps.find(a=>a.id===value.id);if(a){if(a.lastUsed!==value.lastUsed)recentChanged=true;Object.assign(a,value);}}$('#usage-notice').textContent='';if(recentChanged&&($('#sort').value==='recent'||filter==='recent'))render();else renderUsage();});
+if(window.orbit?.onUsageError)window.orbit.onUsageError(message=>$('#usage-notice').textContent=message);
+call('library').then(next=>{if(next)accept(next);if(window.orbit?.ready)void window.orbit.ready();});

@@ -1,7 +1,7 @@
 {
   "name": "orbit-launcher",
-  "version": "0.5.0",
-  "description": "Une bibliothèque commune pour vos jeux et logiciels",
+  "version": "0.6.0",
+  "description": "Tous vos jeux installés. Une seule bibliothèque.",
   "main": "desktop/main.cjs",
   "author": "Orbit",
   "license": "MIT",

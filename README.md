@@ -1,10 +1,56 @@
-# Orbit 0.5.0
+# Orbit 0.6 — Gaming Library
 
-Launcher de bureau en français pour Windows, macOS et Linux : bibliothèque locale, jeux et logiciels, recherche, favoris, rubriques et sous-rubriques, routines, icônes natives, thèmes clair/sombre/système et suivi automatique des processus.
+Orbit réunit les jeux installés sur vos disques dans une bibliothèque de bureau. Interface en nuances de gris, pochettes, fond animé en parallaxe, tri, favoris, évaluations personnelles et carnet de suivi. Windows est la plateforme de détection la plus complète ; Steam et Epic sont aussi recherchés dans leurs emplacements macOS, Steam sous Linux.
 
-## Développement
+## Utiliser Orbit
 
-Node.js 22 ou supérieur, puis :
+- Synchronisation automatique au démarrage, désactivable dans les préférences, et bouton **Synchroniser mes jeux**.
+- Filtres par plateforme, favoris, jeux terminés et jeux récemment lancés.
+- Tri par dernier lancement, ordre alphabétique dans les deux sens, note et temps de jeu.
+- Une fiche par titre ; lorsque plusieurs plateformes possèdent le même titre installé, choisir l’installation à utiliser dans sa fiche.
+- Évaluation de 1 à 5 étoiles et statut À jouer / En cours / Terminé / En pause / Abandonné.
+- Carnet de notes enregistré automatiquement après la saisie et avant la fermeture normale de la fiche ou d’Orbit.
+- Ajout manuel d’un jeu et sélection d’un autre exécutable pour les configurations non reconnues.
+
+Les jeux sont lancés par leur protocole Steam, Epic ou Ubisoft lorsqu’il est disponible, par leur identifiant de package Xbox ou par un exécutable installé. Les launchers d’origine peuvent rester nécessaires à l’authentification, aux mises à jour et au DRM. Orbit ne contourne pas ces mécanismes et ne se connecte à aucun compte de jeu.
+
+## Détection des bibliothèques
+
+| Source | Informations utilisées |
+| --- | --- |
+| Steam | `libraryfolders.vdf`, `appmanifest_*.acf`, répertoires installés ; suivi des bibliothèques placées sur d’autres disques |
+| Epic Games | Manifestes `.item` avec emplacement et exécutable installés ; exclusion des DLC et installations incomplètes |
+| Xbox | Packages Windows et fichiers `MicrosoftGame.config` dans `XboxGames` ; activation par AUMID si disponible |
+| Ubisoft Connect / Uplay | Enregistrements d’installation Windows et identifiants de lancement Ubisoft |
+| EA / Origin | Enregistrements Windows et dossiers d’installation EA Games / Origin Games |
+| Battle.net | Enregistrements Windows et dossiers Blizzard identifiés par `.build.info` |
+| GOG | Enregistrements d’installation Windows lorsqu’ils sont disponibles |
+
+Le scan parcourt les métadonnées et emplacements de bibliothèques connus sur les volumes montés et accessibles. Il n’importe plus tous les `.exe` du PC. Les launchers eux-mêmes, outils courants et composants techniques sont exclus. Les bibliothèques Steam personnalisées peuvent être ajoutées via **Préférences → Ajouter un dossier de jeux**.
+
+Cette détection ne garantit pas la prise en charge exhaustive de toutes les versions de clients, installations portables, jeux protégés ou montages réseau. EA, Battle.net et certains jeux Ubisoft utilisent un exécutable détecté dans le dossier du jeu : la fiche permet de le corriger. Les plateformes Windows ne sont pas annoncées comme nativement détectées sous Linux/macOS.
+
+L’historique local Steam (`userdata/*/config/localconfig.vdf`) fournit la dernière partie et le temps de jeu lorsqu’ils sont disponibles. Si plusieurs profils Steam locaux existent, les valeurs les plus récentes/grandes sont retenues ; aucun identifiant de compte n’est envoyé en ligne. Pour les autres plateformes, l’historique commence avec Orbit ou reprend le temps enregistré par les versions précédentes.
+
+Un jeu absent après un scan réussi sort de la collection installée, mais ses notes et son évaluation sont conservées pour une réinstallation. En cas d’informations Windows inaccessibles, les anciennes installations encore présentes sont conservées plutôt que supprimées arbitrairement.
+
+## Pochettes
+
+Orbit privilégie les images déjà présentes dans l’installation, puis les visuels publics Steam. Un identifiant Steam connu donne accès à son image ; pour les autres titres, une recherche publique est effectuée et seule une correspondance exacte du nom est acceptée. Une absence de résultat conserve une présentation avec initiales. Une image personnelle PNG/JPEG/WebP peut être choisie dans la fiche.
+
+Les pochettes sont mises en cache dans `userData/covers`. Seuls le titre du jeu et, le cas échéant, son identifiant Steam sont utilisés pour les recherches ; vos notes, évaluations et chemins de fichiers ne sont pas envoyés. L’accès aux pochettes en ligne est désactivable. Les images doivent avoir une signature d’image reconnue et ne pas dépasser 5 Mo. Les visuels appartiennent à leurs ayants droit ; leur source est indiquée dans la fiche.
+
+## Mouvement et données personnelles
+
+Le fond combine des couches animées et un déplacement discret au pointeur. Le mouvement peut être désactivé et respecte `prefers-reduced-motion`. Les thèmes gris profond, gris clair et système sont disponibles.
+
+Les notes, favoris, statuts et temps sont conservés dans le fichier local `library.json` du répertoire Electron `userData`. Le suivi automatique des processus reste actif tant qu’Orbit est ouvert, y compris minimisé ; il mesure la présence d’un processus, pas exclusivement le temps au premier plan. Les fichiers de lancement intermédiaires, jeux Wine/Proton et processus protégés peuvent limiter ce suivi.
+
+## Migration depuis Orbit 0.5
+
+La première ouverture crée `library-before-gaming.json` sans écraser une sauvegarde existante. Les jeux et leurs informations compatibles sont repris ; l’ancienne collection généraliste, les rubriques et les routines restent archivées dans `legacy` du fichier de données. Elles ne sont plus affichées dans l’interface gaming. Aucun logiciel ni fichier de jeu n’est désinstallé ou supprimé.
+
+## Développement et distribution
 
 ```sh
 npm install
@@ -13,66 +59,14 @@ npm test
 npm run dist
 ```
 
-Le dépôt de référence est https://github.com/GwendalPayoux/Orbit. Les sources et les versions téléchargeables sont distribuées via ce dépôt et ses Releases. `npm run dist` construit localement sans publier.
+Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-Ouvrir `ui/index.html` permet un aperçu interactif avec des applications fictives. Le navigateur ne détecte et ne lance pas les applications du PC. L’application Electron utilise une bibliothèque réelle séparée.
-
-## Routines et rubriques
-
-**Créer une routine** permet de choisir de 1 à 40 applications. **Activer** lance les applications en parallèle, en évitant de relancer celles déjà détectées en cours. La routine peut être renommée, modifiée et supprimée. Si une application échoue, les autres restent lancées et un bilan indique les échecs. Retirer une application de la bibliothèque la retire également des routines.
-
-Le formulaire des rubriques propose une **rubrique parente**. Les applications peuvent être rangées à tous les niveaux ; sélectionner un parent affiche également ses descendants. Renommer ou déplacer une rubrique conserve les affectations dans ses descendants. Supprimer une rubrique supprime ses sous-rubriques et retire leurs affectations, sans retirer ni désinstaller les applications.
-
-Les jeux reconnus sont pré-attribués à **Jeux**. Steam, Epic Games Launcher, GOG Galaxy, EA app, Battle.net, Ubisoft Connect, Riot Client, Rockstar Games Launcher et d’autres plateformes reconnues vont dans **Jeux / Launchers**, en conservant leur type logiciel. Le filtre Jeux inclut ces plateformes. Les corrections manuelles sont conservées.
-
-## Exploration des disques
-
-L’exploration combine les points d’entrée standards et un parcours des disques/volumes montés accessibles :
-
-- Windows : menus Démarrer, bureaux utilisateur/commun, exécutables `.exe` sur les lecteurs fixes, amovibles et réseau prêts.
-- macOS : applications standards et bundles `.app` sur les volumes accessibles.
-- Linux : fichiers `.desktop` système/utilisateur/Flatpak et fichiers `.AppImage` sur les volumes accessibles ; lancement des `.desktop` avec `gio`.
-
-Le scan affiche sa progression et peut être annulé. Les modifications de bibliothèque et le suivi des processus continuent pendant le parcours. Les dossiers inaccessibles sont comptés. Les liens symboliques/jonctions, caches, corbeilles, Windows et répertoires système spéciaux sont exclus pour éviter les boucles et les composants techniques. Les volumes démontés, verrouillés, non prêts ou non autorisés ne peuvent pas être parcourus ; un volume réseau lent peut retarder l’annulation d’une opération de lecture déjà engagée. Les exécutables Linux sans extension et les scripts arbitraires ne sont pas importés automatiquement.
-
-Le pré-tri utilise les noms, chemins, cibles de raccourcis, métadonnées Windows/macOS et catégories Linux. Les aides, installateurs, composants auxiliaires et utilitaires système sont masqués. Les exécutables inconnus trouvés sur les disques vont aussi dans **Applications masquées**, où l’on peut vérifier leur fiche et les réafficher. Les inconnus issus des menus d’applications restent visibles. Aucune analyse ne lance les fichiers parcourus et aucun résultat d’inventaire n’est envoyé à un service externe.
-
-Après une exploration réussie, la grande carte est masquée durablement et **Explorer mes disques** apparaît en haut à droite. Une ancienne bibliothèque déjà importée est considérée comme explorée. Une annulation ou une erreur ne valide pas la première exploration.
-
-## Icônes
-
-Les icônes sont chargées à la demande depuis les fichiers locaux via Electron sur Windows/macOS. Sous Linux, Orbit recherche les icônes PNG indiquées par les fichiers `.desktop` dans les emplacements usuels. Les initiales s’affichent lorsqu’aucune icône exploitable n’est disponible. Les icônes ne sont pas enregistrées en base64 dans la bibliothèque et aucun visuel n’est téléchargé.
-
-## Applications principales (0.5.0)
-
-Les variantes d’un même produit et d’un même exécutable sont regroupées. Battle.net, Overwolf et les principales plateformes de jeux ont des règles explicites pour privilégier leur véritable lanceur, hors aides, agents, navigateurs embarqués et anciennes copies. Les chemins alternatifs des exécutables principaux restent associés à la fiche pour le suivi des processus ; les auxiliaires ne sont pas utilisés pour prolonger artificiellement le compteur. Les favoris, identifiants, affectations manuelles et routines sont conservés. Le maximum des temps précédemment enregistrés est retenu pour éviter d’additionner deux compteurs qui avaient tourné simultanément.
-
-Les entrées sans nom, composées uniquement d’espaces ou portant un nom fictif comme `undefined` sont exclues dès l’import et retirées des anciennes bibliothèques. Le nettoyage se fait au lancement et après une exploration, sans modifier les fichiers installés. Les applications aux noms identiques mais aux produits différents et les raccourcis aux arguments distincts ne sont pas confondus.
-
-La version des logiciels n’est plus affichée sur leurs cartes ni dans leur fiche. Les métadonnées de version restent internes pour choisir une variante récente ; la version d’Orbit reste visible dans son panneau de mise à jour.
-
-## Temps d’utilisation automatique
-
-Orbit interroge les processus toutes les trois secondes : chemins d’exécutables Windows, exécutables de bundles macOS et `/proc` sous Linux. Le compteur démarre quand un processus reconnu est détecté, y compris si l’application a été ouverte hors d’Orbit, et s’arrête après sa disparition. Plusieurs instances d’un même exécutable ne multiplient pas le temps. Le bouton de fin de session manuelle a été retiré.
-
-Il s’agit du temps pendant lequel le processus tourne, pas du temps d’activité au premier plan. Orbit doit rester ouvert, éventuellement minimisé. Le suivi ne continue pas après sa fermeture ; les données sont enregistrées périodiquement et à la fermeture normale. La précision dépend de l’intervalle d’observation. Les longues interruptions de surveillance/veille ne sont pas intégralement ajoutées. Un arrêt brutal peut perdre les dernières secondes non enregistrées.
-
-Les intermédiaires tels que Steam avec `applaunch`, Flatpak, Snap ou un script système peuvent masquer le véritable exécutable : la fiche indique **Suivi indisponible** au lieu d’attribuer le temps du lanceur au jeu. Les changements vers un autre exécutable et certains AppImage demandent encore des associations spécifiques. Les processus protégés/inaccessibles ne sont pas devinés par leur seul nom ; un suivi déjà établi est suspendu en cas d’ambiguïté. Un échec global d’observation est affiché dans la bibliothèque.
-
-La bibliothèque reste dans le répertoire Electron `userData`, fichier `library.json`. Les routines, rubriques, favoris, corrections, temps et état de première exploration y sont conservés. Aucun logiciel n’est désinstallé par Orbit.
-
-## Distribution et mises à jour
-
-L’installateur Windows de développement est `dist/Orbit Setup 0.5.0.exe`. Il n’a pas de certificat de signature configuré. Les cibles macOS (DMG + ZIP) et Linux (AppImage) doivent être compilées et validées sur leurs plateformes.
-
-La configuration embarque **GitHub Releases de GwendalPayoux/Orbit** comme fournisseur de mises à jour. Chaque Release publique doit contenir ses installateurs et manifestes complets. Les versions antérieures non configurées nécessitent une installation initiale de la nouvelle version. La 0.4.0 est déjà reliée à ce fournisseur et peut recevoir la 0.5.0 via le bouton de mise à jour. Le site vitrine n’est pas créé.
-
-Le workflow `.github/workflows/release.yml` prépare des builds Windows/macOS/Linux et les envoie vers une **Release en brouillon** lors d’un tag `v*` ou d’un lancement manuel. La publication publique reste une action distincte. Voir [le guide des mises à jour](docs/updates.md) pour la procédure, les signatures et le fournisseur HTTPS alternatif.
+L’installateur Windows local est `dist/Orbit Setup 0.6.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
-30 tests unitaires et d’intégration : configuration de publication, regroupement des variantes, sélection des exécutables principaux, conservation des routines/favoris, exclusion des noms absents, catégories hiérarchiques, exploration, suivi des processus et mises à jour. Les lectures de processus Windows peuvent nécessiter de sortir d’un environnement de test isolé ; l’application ne demande pas automatiquement des droits administrateur.
+41 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
 
-Quatre scénarios Chromium vérifient l’interface et les nouvelles fonctions avec un pont natif simulé. `scripts/verify-desktop.cjs` teste également Electron réel en fenêtre masquée et profil temporaire : preload IPC, icône Windows, détection de processus, sauvegarde des routines et sous-rubriques, fermeture propre. Les scripts d’interface nécessitent Playwright. La lecture de métadonnées Windows a été vérifiée sur un exécutable réel et trois volumes prêts ont été énumérés ; aucun scan intégral de tous les disques n’a été exécuté pendant les tests.
+`scripts/verify-desktop.cjs` vérifie Electron réel dans un profil temporaire : sauvegarde de migration, bibliothèque limitée aux jeux, notes/évaluations persistantes, processus Windows et enregistrement avant fermeture. La détection réelle du poste de développement a trouvé 52 jeux sur trois volumes et six plateformes, ainsi qu’un historique pour les 34 jeux Steam. Un aperçu natif a été rendu avec de vraies pochettes récupérées en ligne ; aucun jeu tiers n’a été lancé par les tests.
 
-Le lancement de logiciels tiers, l’installation sur un poste propre, les notifications natives et une mise à jour publique complète restent à valider. Linux et macOS ne sont pas encore testés sur des machines réelles.
+Les lancements effectifs sur chaque client, la mise à jour complète sur un poste propre et l’interface sur de vraies machines macOS/Linux restent à valider.
