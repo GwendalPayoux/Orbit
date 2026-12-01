@@ -6,7 +6,7 @@ function saveDashboard(changes){
   Object.assign(dashboardData,changes);const payload=structuredClone(changes);$('#dashboard-save').textContent='Enregistrement…';
   const job=dashboardQueue.catch(()=>{}).then(async()=>{try{if(native)await window.orbit.dashboard(payload);else{state.dashboard={...dashboardData};localStorage.setItem('orbit-gaming-preview',JSON.stringify(state));}$('#dashboard-save').textContent='Enregistré';return true;}catch(error){$('#dashboard-save').textContent='Échec · réessayer';toast(error.message);return false;}});dashboardQueue=job;return job;
 }
-window.flushDashboard=async()=>{clearTimeout(dashboardTimer);if(dashboardDirty){const ok=await saveDashboard({notes:$('#dashboard-notes').value});if(!ok)return false;dashboardDirty=false;}return (await dashboardQueue)!==false;};
+window.flushDashboard=async()=>{clearTimeout(dashboardTimer);if(dashboardDirty||$('#dashboard-notes').value!==dashboardData.notes){const notes=$('#dashboard-notes').value;const ok=await saveDashboard({notes});if(!ok)return false;dashboardDirty=$('#dashboard-notes').value!==notes;if(dashboardDirty)return window.flushDashboard();}return (await dashboardQueue)!==false;};
 window.renderDashboard=()=>{
   if(!dashboardLoaded){dashboardData={notes:'',tasks:[],events:[],spotify:'',...state.dashboard};$('#dashboard-notes').value=dashboardData.notes;$('#spotify-link').value=dashboardData.spotify;dashboardLoaded=true;renderPersonalWidgets();}
   const games=[...state.apps].sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0)).slice(0,3);
