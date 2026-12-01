@@ -6,6 +6,8 @@ window.renderSpotify=()=>{
   $('#spotify-saved').innerHTML=links.length?links.map(link=>`<option value="${escape(link.id)}">${escape(link.name)}</option>`).join(''):'<option value="">Aucun lien enregistré</option>';
   $('#spotify-saved').value=links.find(link=>link.url===selected)?.id||'';$('#spotify-saved').disabled=!links.length;
   for(const id of ['spotify-open','spotify-delete','spotify-rename'])$('#'+id).disabled=!selected;
+  window.refreshSpotifyControls?.();
+  if(window.spotifyConnected){$('#spotify-player').hidden=true;$('#spotify-player').replaceChildren();$('#spotify-player').dataset.src='';return;}$('#spotify-player').hidden=false;
   const match=selected.match(/^https:\/\/open\.spotify\.com\/(playlist|album|track|episode)\/([A-Za-z0-9]+)$/),src=match?`https://open.spotify.com/embed/${match[1]}/${match[2]}?theme=0`:'';
   if($('#spotify-player').dataset.src!==src){const player=$('#spotify-player');player.dataset.src=src;player.replaceChildren();if(src){const frame=document.createElement('iframe');frame.src=src;frame.title='Lecteur Spotify';frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';frame.height='152';frame.loading='lazy';player.append(frame);}else player.innerHTML='<div class="music-idle"><span>♫</span><p>Un peu de musique,<br>pour la suite.</p></div>';}
 };

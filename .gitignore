@@ -11,3 +11,7 @@ client_secret*.json
 google-client*.json
 google-oauth*.json
 *.enc
+
+# One-time local Spotify public-client provisioning
+pending-client-id.json
+spotify-client*.json

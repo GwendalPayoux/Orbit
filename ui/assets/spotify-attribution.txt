@@ -1,0 +1,4 @@
+Spotify logos are unmodified official assets downloaded from:
+https://developer.spotify.com/images/guidelines/design/2024-spotify-full-logo.zip
+Source and usage guidelines: https://developer.spotify.com/documentation/design
+Spotify trademarks remain the property of Spotify AB.

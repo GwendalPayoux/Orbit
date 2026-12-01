@@ -61,17 +61,17 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.8.1.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.9.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
-56 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
+67 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
 
 `scripts/verify-desktop.cjs` vérifie Electron réel dans un profil temporaire : sauvegarde de migration, bibliothèque limitée aux jeux, notes/évaluations persistantes, processus Windows et enregistrement avant fermeture. La détection réelle du poste de développement a trouvé 52 jeux sur trois volumes et six plateformes, ainsi qu’un historique pour les 34 jeux Steam. Un aperçu natif a été rendu avec de vraies pochettes récupérées en ligne ; aucun jeu tiers n’a été lancé par les tests.
 
 Les lancements effectifs sur chaque client, la mise à jour complète sur un poste propre et l’interface sur de vraies machines macOS/Linux restent à valider.
 
-## Dashboard (0.8.1)
+## Dashboard (0.9.0)
 
 Orbit s’ouvre sur un dashboard adapté aux écrans portrait : horloge, derniers jeux, notes, tâches et événements locaux. Les données sont sauvegardées dans la bibliothèque et les notes sont enregistrées avant la fermeture et la mise à jour. Le fond est fixe, les panneaux translucides et les images des jeux monochromes.
 
@@ -81,13 +81,13 @@ Les doublons existants sont fusionnés au démarrage et après synchronisation, 
 
 Vérifications supplémentaires : `node scripts/verify-dashboard-ui.cjs` (Playwright), portrait 1080 × 1920 et fenêtre 480 × 900, persistance des notes/tâches/événements et nuances de gris.
 
-### Interface native (0.8.1)
+### Interface native (0.9.0)
 
 La fenêtre est translucide et sans barre de titre système. Ses contrôles personnalisés conservent les commandes de réduction, agrandissement/restauration et fermeture avec sauvegarde des notes. Windows 10 utilise une transparence simple ; le flou Acrylic nécessite Windows 11 22H2+, et macOS utilise vibrancy. La transparence Linux dépend du compositeur. Aucun réglage d’opacité globale n’est appliqué au texte.
 
 La police [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) est intégrée dans `ui/fonts` avec sa licence OFL. La navigation comprend accueil, bibliothèque et paramètres ; ajout de jeux et mises à jour se trouvent dans les paramètres. L’heure précède les widgets musique et agenda.
 
-## Google et favoris (0.8.1)
+## Google et favoris (0.9.0)
 
 Le dashboard réunit les derniers jeux joués et une section Favoris (huit accès rapides, avec accès à la collection complète). Les étoiles des lignes du dashboard modifient les favoris existants de la bibliothèque.
 
@@ -99,7 +99,7 @@ Le client utilise PKCE S256, une valeur state aléatoire et un serveur temporair
 
 Vérification UI complémentaire : `node scripts/verify-google-ui.cjs` (Playwright), ajout/retrait des favoris, configuration/connexion simulées, affichage textuel des métadonnées, liens et déconnexion. Aucun mail personnel n’est utilisé par les tests.
 
-### Disposition et liens Spotify (0.8.1)
+### Disposition et liens Spotify (0.9.0)
 
 Les colonnes sont indépendantes : les mails s’affichent directement sous l’agenda, et les favoris directement sous les jeux récemment lancés. Les mails et les favoris sont présentés en listes.
 
@@ -108,3 +108,15 @@ Le widget musique conserve jusqu’à 50 liens Spotify nommés dans le dashboard
 Cette version ne connecte pas le compte Spotify à Orbit. Le lecteur officiel fonctionne selon les possibilités offertes par Spotify ; sélectionner un lien charge son contenu, la lecture est déclenchée depuis le lecteur. Une connexion complète nécessite une application Spotify, et le [contrôle de lecture par API](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback) nécessite Premium.
 
 Vérification complémentaire : `node scripts/verify-spotify-ui.cjs` (Playwright), enregistrement, sélection, renommage, suppression, dédoublonnage des liens, persistance et ordre du dashboard en portrait et fenêtre étroite. Le lecteur est simulé dans ce test et aucun compte Spotify personnel n’est utilisé.
+
+## Lecteur Spotify personnalisé (0.9.0)
+
+Le dashboard propose un lecteur propre à Orbit : pochette, métadonnées et lien vers Spotify, état de lecture, progression, précédent/suivant, volume/muet, aléatoire et répétition. Son habillage gris et sa base organique sont inspirés de la référence de design. Les pochettes ne sont ni filtrées ni recadrées et les logos monochromes sont les ressources officielles Spotify, avec attribution dans `ui/assets/spotify-attribution.txt`.
+
+Le lecteur utilise Spotify Connect et la Web API : le son est lu par l’application Spotify, un lecteur web compatible ou un autre appareil Spotify Connect. Aucun flux audio n’est extrait, téléchargé ou décodé par Orbit. Les commandes nécessitent Spotify Premium, une application Spotify et le consentement de l’utilisateur. Voir [la configuration Spotify](docs/spotify-setup.md). Les autorisations sont `user-read-private`, `user-read-playback-state`, `user-modify-playback-state`, `playlist-read-private` et `playlist-read-collaborative` ; aucune modification de playlist n’est demandée.
+
+Les jetons et la configuration sont chiffrés dans le profil utilisateur (`spotify/client.enc`, `spotify/session.enc`) avec le stockage sécurisé du système et ne sont jamais transmis au renderer. Un fichier d’amorçage local `spotify/pending-client-id.json` peut contenir uniquement un Client ID public ; Orbit l’importe et le chiffre au démarrage puis retire le fichier d’amorçage. Un Client ID différent n’écrase pas une configuration existante. Aucune valeur personnelle n’est intégrée au dépôt.
+
+La progression est extrapolée visuellement entre les états confirmés par Spotify. L’état est actualisé toutes les quinze secondes lorsque la fenêtre est visible, les appareils environ toutes les minutes et les playlists environ toutes les dix minutes ; les commandes sont confirmées par une lecture d’état et une vérification complémentaire après leur exécution. Les réponses 204, 401, 403, 404 et 429 sont prises en compte, le délai Retry-After est respecté et une déconnexion empêche les réponses anciennes de restaurer les données.
+
+Vérifications : `node --test` (67 tests), `node scripts/verify-spotify-player-ui.cjs` (contrôles et appareils simulés, portrait et fenêtre étroite), `node scripts/verify-spotify-native.cjs` (import du Client ID, chiffrement réel du système, contrôles déconnectés et persistance), `node scripts/verify-spotify-ui.cjs` (compatibilité des liens enregistrés). Ces tests n’utilisent ni compte Spotify personnel ni lecture audio réelle.
