@@ -9,10 +9,14 @@ test('only an exact title match is accepted; unknown title has a negative cache'
   let calls=0;const covers=await service(t,async()=>{calls++;return new Response(JSON.stringify({items:[{id:1,name:'Different Game'}]}));});assert.equal(await covers.get({id:'b',name:'Wanted Game'}),null);assert.equal(await covers.get({id:'b',name:'Wanted Game'}),null);assert.equal(calls,2);
 });
 test('offline preference prevents a title search and HTML is not accepted as an image',async t=>{
-  let calls=0;const covers=await service(t,async()=>{calls++;return new Response('<html>not an image</html>');});assert.equal(await covers.get({id:'offline',name:'Game'},false),null);assert.equal(calls,0);assert.equal(await covers.get({id:'invalid',name:'Game',steamAppId:'123'}),null);assert.equal(calls,4);
+  let calls=0;const covers=await service(t,async()=>{calls++;return new Response('<html>not an image</html>');});assert.equal(await covers.get({id:'offline',name:'Game'},false),null);assert.equal(calls,0);assert.equal(await covers.get({id:'invalid',name:'Game',steamAppId:'123'}),null);assert.equal(calls,5);
 });
 
 test('reference fallback accepts the exact game page and caches its image',async t=>{
   const covers=await service(t,async url=>String(url).includes('storesearch')?new Response(JSON.stringify({items:[]})):String(url).includes('w/api.php')?new Response(JSON.stringify({query:{pages:{1:{title:'Wanted Game (video game)',thumbnail:{source:'https://upload.wikimedia.org/wikipedia/en/a/ab/Cover.jpg'},fullurl:'https://en.wikipedia.org/wiki/Wanted_Game'}}}})):new Response(jpeg));
   const result=await covers.get({id:'wiki',name:'Wanted Game'});assert.match(result.source,/Wikipedia/);assert.match(result.data,/^data:image/);
+});
+
+test('Steam store artwork recovers games whose legacy CDN paths are unavailable',async t=>{
+const covers=await service(t,async url=>String(url).includes('appdetails')?new Response(JSON.stringify({'123':{data:{header_image:'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/123/hashed/header.jpg'}}})):String(url).includes('/hashed/')?new Response(jpeg):new Response('',{status:404}));const result=await covers.get({id:'modern',name:'Modern Game',steamAppId:'123'});assert.equal(result.source,'Steam');assert.match(result.data,/^data:image/);
 });

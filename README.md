@@ -65,7 +65,7 @@ L’installateur Windows local est `dist/Orbit Setup 0.7.2.exe`. Le moteur de mi
 
 ## Vérifications
 
-44 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
+45 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
 
 `scripts/verify-desktop.cjs` vérifie Electron réel dans un profil temporaire : sauvegarde de migration, bibliothèque limitée aux jeux, notes/évaluations persistantes, processus Windows et enregistrement avant fermeture. La détection réelle du poste de développement a trouvé 52 jeux sur trois volumes et six plateformes, ainsi qu’un historique pour les 34 jeux Steam. Un aperçu natif a été rendu avec de vraies pochettes récupérées en ligne ; aucun jeu tiers n’a été lancé par les tests.
 

@@ -40,8 +40,16 @@ class CoverService{
         index[key]={file,source:'Steam',storeAppId:String(appId),url,checked:Date.now()};await this.persist();
         return {data:'data:'+mime+';base64,'+bytes.toString('base64'),source:'Steam',storeAppId:String(appId)};
       }
-      return this.reference(game,key);
+      return this.steamReference(game,key,appId);
     }catch{return this.reference(game,key);}
+  }
+  async steamReference(game,key,appId){
+    try{const response=await this.fetch('https://store.steampowered.com/api/appdetails/?appids='+encodeURIComponent(appId),{signal:AbortSignal.timeout(10000),redirect:'error'});
+      if(response.ok){const json=JSON.parse((await responseBytes(response,2*1024*1024)).toString());const header=json[String(appId)]?.data?.header_image;
+        if(header){const url=new URL(header);if(url.protocol==='https:'&&url.hostname.endsWith('.steamstatic.com')){const image=await this.fetch(url.href,{signal:AbortSignal.timeout(12000),redirect:'error'});if(image.ok){const bytes=await responseBytes(image,5*1024*1024),mime=imageType(bytes);if(mime){const file=key+'.image';await fs.writeFile(path.join(this.folder,file),bytes);this.index[key]={file,source:'Steam',storeAppId:String(appId),url:url.href,checked:Date.now()};await this.persist();return {data:'data:'+mime+';base64,'+bytes.toString('base64'),source:'Steam',storeAppId:String(appId)};}}}}
+      }
+    }catch{}
+    return this.reference(game,key);
   }
   async reference(game,key){
     // Search encyclopaedic reference pages, accepting only the game's exact title.
