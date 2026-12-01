@@ -6,7 +6,7 @@ on:
         description: Platform to build
         type: choice
         default: all
-        options: [all, windows-latest, macos-15, ubuntu-latest]
+        options: [all, windows-latest, macos-15, macos-26, ubuntu-latest]
   push:
     tags: ['v*']
 permissions:
