@@ -61,7 +61,7 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.9.1.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.10.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
@@ -126,3 +126,4 @@ Vérifications : `node --test` (73 tests), `node scripts/verify-spotify-player-u
 La version 0.10.0 ajoute le bouton « Écouter dans Orbit ». Widevine est installé au premier démarrage du lecteur et le reste du dashboard demeure utilisable pendant cette opération. Une reconnexion Spotify est nécessaire pour autoriser le streaming. Voir [le guide DRM](docs/spotify-drm-signing.md) pour le compte Castlabs EVS et les secrets GitHub requis avant une publication Windows/macOS. La lecture réelle reste à valider avec un compte Premium et une version signée.
 
 `node scripts/verify-spotify-drm.cjs` vérifie le chargement réel de Widevine et MediaKeys. `node scripts/verify-spotify-audio-native.cjs` vérifie le processus isolé avec le vrai moteur DRM et un SDK simulé. Ces scripts nécessitent Playwright.
+
