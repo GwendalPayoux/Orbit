@@ -61,7 +61,7 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.9.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.9.1.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
@@ -71,7 +71,7 @@ L’installateur Windows local est `dist/Orbit Setup 0.9.0.exe`. Le moteur de mi
 
 Les lancements effectifs sur chaque client, la mise à jour complète sur un poste propre et l’interface sur de vraies machines macOS/Linux restent à valider.
 
-## Dashboard (0.9.0)
+## Dashboard (0.9.1)
 
 Orbit s’ouvre sur un dashboard adapté aux écrans portrait : horloge, derniers jeux, notes, tâches et événements locaux. Les données sont sauvegardées dans la bibliothèque et les notes sont enregistrées avant la fermeture et la mise à jour. Le fond est fixe, les panneaux translucides et les images des jeux monochromes.
 
@@ -81,13 +81,13 @@ Les doublons existants sont fusionnés au démarrage et après synchronisation, 
 
 Vérifications supplémentaires : `node scripts/verify-dashboard-ui.cjs` (Playwright), portrait 1080 × 1920 et fenêtre 480 × 900, persistance des notes/tâches/événements et nuances de gris.
 
-### Interface native (0.9.0)
+### Interface native (0.9.1)
 
 La fenêtre est translucide et sans barre de titre système. Ses contrôles personnalisés conservent les commandes de réduction, agrandissement/restauration et fermeture avec sauvegarde des notes. Windows 10 utilise une transparence simple ; le flou Acrylic nécessite Windows 11 22H2+, et macOS utilise vibrancy. La transparence Linux dépend du compositeur. Aucun réglage d’opacité globale n’est appliqué au texte.
 
 La police [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) est intégrée dans `ui/fonts` avec sa licence OFL. La navigation comprend accueil, bibliothèque et paramètres ; ajout de jeux et mises à jour se trouvent dans les paramètres. L’heure précède les widgets musique et agenda.
 
-## Google et favoris (0.9.0)
+## Google et favoris (0.9.1)
 
 Le dashboard réunit les derniers jeux joués et une section Favoris (huit accès rapides, avec accès à la collection complète). Les étoiles des lignes du dashboard modifient les favoris existants de la bibliothèque.
 
@@ -99,7 +99,7 @@ Le client utilise PKCE S256, une valeur state aléatoire et un serveur temporair
 
 Vérification UI complémentaire : `node scripts/verify-google-ui.cjs` (Playwright), ajout/retrait des favoris, configuration/connexion simulées, affichage textuel des métadonnées, liens et déconnexion. Aucun mail personnel n’est utilisé par les tests.
 
-### Disposition et liens Spotify (0.9.0)
+### Disposition et liens Spotify (0.9.1)
 
 Les colonnes sont indépendantes : les mails s’affichent directement sous l’agenda, et les favoris directement sous les jeux récemment lancés. Les mails et les favoris sont présentés en listes.
 
@@ -109,7 +109,7 @@ Cette version ne connecte pas le compte Spotify à Orbit. Le lecteur officiel fo
 
 Vérification complémentaire : `node scripts/verify-spotify-ui.cjs` (Playwright), enregistrement, sélection, renommage, suppression, dédoublonnage des liens, persistance et ordre du dashboard en portrait et fenêtre étroite. Le lecteur est simulé dans ce test et aucun compte Spotify personnel n’est utilisé.
 
-## Lecteur Spotify personnalisé (0.9.0)
+## Lecteur Spotify personnalisé (0.9.1)
 
 Le dashboard propose un lecteur propre à Orbit : pochette, métadonnées et lien vers Spotify, état de lecture, progression, précédent/suivant, volume/muet, aléatoire et répétition. Son habillage gris et sa base organique sont inspirés de la référence de design. Les pochettes ne sont ni filtrées ni recadrées et les logos monochromes sont les ressources officielles Spotify, avec attribution dans `ui/assets/spotify-attribution.txt`.
 
