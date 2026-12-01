@@ -99,15 +99,9 @@ Le client utilise PKCE S256, une valeur state aléatoire et un serveur temporair
 
 Vérification UI complémentaire : `node scripts/verify-google-ui.cjs` (Playwright), ajout/retrait des favoris, configuration/connexion simulées, affichage textuel des métadonnées, liens et déconnexion. Aucun mail personnel n’est utilisé par les tests.
 
-### Disposition et liens Spotify (0.9.1)
+### Playlists Spotify (0.10.1)
 
-Les colonnes sont indépendantes : les mails s’affichent directement sous l’agenda, et les favoris directement sous les jeux récemment lancés. Les mails et les favoris sont présentés en listes.
-
-Le widget musique conserve jusqu’à 50 liens Spotify nommés dans le dashboard local (`spotifyLinks`), avec un sélecteur, un renommage, une suppression et l’ouverture du lien sélectionné dans le navigateur. Les paramètres de partage et préfixes de langue sont retirés pour éviter les doublons. L’ancien lien unique est conservé lors de la migration ; le champ `spotify` conserve la dernière sélection. Les notes et tâches enregistrées ensuite préservent cette liste.
-
-Cette version ne connecte pas le compte Spotify à Orbit. Le lecteur officiel fonctionne selon les possibilités offertes par Spotify ; sélectionner un lien charge son contenu, la lecture est déclenchée depuis le lecteur. Une connexion complète nécessite une application Spotify, et le [contrôle de lecture par API](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback) nécessite Premium.
-
-Vérification complémentaire : `node scripts/verify-spotify-ui.cjs` (Playwright), enregistrement, sélection, renommage, suppression, dédoublonnage des liens, persistance et ordre du dashboard en portrait et fenêtre étroite. Le lecteur est simulé dans ce test et aucun compte Spotify personnel n’est utilisé.
+Les playlists du compte sont affichées sous le lecteur. Les liens manuels et le choix d’appareil ont été retirés du dashboard. Le bouton Lire prépare le moteur intégré et dirige la lecture vers Orbit ; les commandes de dépannage se trouvent dans les paramètres Spotify. Les anciennes données de liens restent conservées dans le profil, sans interface de saisie.
 
 ## Lecteur Spotify personnalisé et autonome (0.10.0)
 
@@ -119,11 +113,11 @@ Les jetons et la configuration sont chiffrés dans le profil utilisateur (`spoti
 
 La progression est extrapolée visuellement entre les états confirmés par Spotify. L’état est actualisé toutes les quinze secondes lorsque la fenêtre est visible, les appareils environ toutes les minutes et les playlists environ toutes les dix minutes ; les commandes sont confirmées par une lecture d’état et une vérification complémentaire après leur exécution. Les réponses 204, 401, 403, 404 et 429 sont prises en compte, le délai Retry-After est respecté et une déconnexion empêche les réponses anciennes de restaurer les données.
 
-Vérifications : `node --test` (73 tests), `node scripts/verify-spotify-player-ui.cjs` (contrôles et appareils simulés, portrait et fenêtre étroite), `node scripts/verify-spotify-native.cjs` (import du Client ID, chiffrement réel du système, contrôles déconnectés et persistance), `node scripts/verify-spotify-ui.cjs` (compatibilité des liens enregistrés). Ces tests n’utilisent ni compte Spotify personnel ni lecture audio réelle.
+Vérifications : `node --test` (73 tests), `node scripts/verify-spotify-player-ui.cjs` (contrôles et appareils simulés, portrait et fenêtre étroite), `node scripts/verify-spotify-native.cjs` (import du Client ID, chiffrement réel du système, contrôles déconnectés et persistance), disposition des playlists sous le lecteur et absence des anciennes commandes. Ces tests n’utilisent ni compte Spotify personnel ni lecture audio réelle.
 
 ### Moteur audio et signature DRM
 
-La version 0.10.0 ajoute le bouton « Écouter dans Orbit ». Widevine est installé au premier démarrage du lecteur et le reste du dashboard demeure utilisable pendant cette opération. Une reconnexion Spotify est nécessaire pour autoriser le streaming. Voir [le guide DRM](docs/spotify-drm-signing.md) pour le compte Castlabs EVS et les secrets GitHub requis avant une publication Windows/macOS. La lecture réelle reste à valider avec un compte Premium et une version signée.
+La version 0.10.1 utilise directement le lecteur intégré au clic sur Lire. Widevine est installé au premier démarrage du lecteur et le reste du dashboard demeure utilisable pendant cette opération. Une reconnexion Spotify est nécessaire pour autoriser le streaming. Voir [le guide DRM](docs/spotify-drm-signing.md) pour le compte Castlabs EVS et les secrets GitHub requis avant une publication Windows/macOS. La lecture réelle reste à valider avec un compte Premium et une version signée.
 
 `node scripts/verify-spotify-drm.cjs` vérifie le chargement réel de Widevine et MediaKeys. `node scripts/verify-spotify-audio-native.cjs` vérifie le processus isolé avec le vrai moteur DRM et un SDK simulé. Ces scripts nécessitent Playwright.
 

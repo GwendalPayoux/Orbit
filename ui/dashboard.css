@@ -28,3 +28,4 @@ body.light select,body.light .library-controls select{background-color:#f1f1ee;c
 body.light select option,body.light select optgroup{background-color:#f1f1ee;color:#202124}
 select option:disabled{color:#a5a6aa}body.light select option:disabled{color:#66676b}
 .spotify-local-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}#sp-audio-status{min-height:32px;line-height:1.6}
+.spotify-stage{grid-template-columns:minmax(0,1fr);max-width:370px;margin-inline:auto;gap:18px}.spotify-companion{width:100%;padding-top:0}.spotify-account-library{padding:0;margin:0;border-bottom:0}.spotify-library-actions button{width:100%}#sp-status:empty{display:none}.sonic-device{justify-content:flex-end}
