@@ -61,17 +61,17 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.7.3.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.8.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
-45 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
+54 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
 
 `scripts/verify-desktop.cjs` vérifie Electron réel dans un profil temporaire : sauvegarde de migration, bibliothèque limitée aux jeux, notes/évaluations persistantes, processus Windows et enregistrement avant fermeture. La détection réelle du poste de développement a trouvé 52 jeux sur trois volumes et six plateformes, ainsi qu’un historique pour les 34 jeux Steam. Un aperçu natif a été rendu avec de vraies pochettes récupérées en ligne ; aucun jeu tiers n’a été lancé par les tests.
 
 Les lancements effectifs sur chaque client, la mise à jour complète sur un poste propre et l’interface sur de vraies machines macOS/Linux restent à valider.
 
-## Dashboard (0.7.3)
+## Dashboard (0.8.0)
 
 Orbit s’ouvre sur un dashboard adapté aux écrans portrait : horloge, derniers jeux, notes, tâches et événements locaux. Les données sont sauvegardées dans la bibliothèque et les notes sont enregistrées avant la fermeture et la mise à jour. Le fond est fixe, les panneaux translucides et les images des jeux monochromes.
 
@@ -81,8 +81,20 @@ Les doublons existants sont fusionnés au démarrage et après synchronisation, 
 
 Vérifications supplémentaires : `node scripts/verify-dashboard-ui.cjs` (Playwright), portrait 1080 × 1920 et fenêtre 480 × 900, persistance des notes/tâches/événements et nuances de gris.
 
-### Interface native (0.7.3)
+### Interface native (0.8.0)
 
 La fenêtre est translucide et sans barre de titre système. Ses contrôles personnalisés conservent les commandes de réduction, agrandissement/restauration et fermeture avec sauvegarde des notes. Windows 10 utilise une transparence simple ; le flou Acrylic nécessite Windows 11 22H2+, et macOS utilise vibrancy. La transparence Linux dépend du compositeur. Aucun réglage d’opacité globale n’est appliqué au texte.
 
 La police [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) est intégrée dans `ui/fonts` avec sa licence OFL. La navigation comprend accueil, bibliothèque et paramètres ; ajout de jeux et mises à jour se trouvent dans les paramètres. L’heure précède les widgets musique et agenda.
+
+## Google et favoris (0.8.0)
+
+Le dashboard réunit les derniers jeux joués et une section Favoris (huit accès rapides, avec accès à la collection complète). Les étoiles des lignes du dashboard modifient les favoris existants de la bibliothèque.
+
+Les paramètres Google permettent d’importer un client OAuth Desktop, de se connecter dans le navigateur, d’actualiser et de déconnecter le compte. Le dashboard lit les métadonnées des huit derniers messages de la boîte de réception et les événements des agendas sélectionnés sur les trente prochains jours. Aucun envoi de mail ni modification d’événement n’est implémenté. Les accès demandés sont `gmail.metadata`, `calendar.events.readonly` et `calendar.calendarlist.readonly`.
+
+Voir [la configuration Google](docs/google-setup.md). Aucun client OAuth commun n’est fourni dans le dépôt. La configuration et les jetons importés restent chiffrés dans le profil utilisateur (`google/client.enc` et `google/session.enc`), hors de `library.json`. Les données Google affichées restent en mémoire. La suppression de la connexion locale n’annule pas à elle seule l’autorisation côté Google : le bouton de gestion des autorisations permet aussi de la révoquer. Sous Linux, le stockage de secours `basic_text` est refusé.
+
+Le client utilise PKCE S256, une valeur state aléatoire et un serveur temporaire lié à `127.0.0.1` pour le retour OAuth. La session n’est jamais transmise au renderer. Les erreurs d’API sont séparées par service, et une réponse ancienne ne peut pas restaurer des mails après une déconnexion. Les tests incluent le retour OAuth local, le stockage chiffré, l’expiration, les consentements partiels, l’annulation, les réponses 401/403 et la déconnexion pendant synchronisation. La connexion à un compte Google réel nécessite encore la configuration initiale et le consentement de son titulaire.
+
+Vérification UI complémentaire : `node scripts/verify-google-ui.cjs` (Playwright), ajout/retrait des favoris, configuration/connexion simulées, affichage textuel des métadonnées, liens et déconnexion. Aucun mail personnel n’est utilisé par les tests.

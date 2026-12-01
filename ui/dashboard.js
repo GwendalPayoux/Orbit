@@ -10,12 +10,14 @@ window.flushDashboard=async()=>{clearTimeout(dashboardTimer);if(dashboardDirty||
 window.renderDashboard=()=>{
   if(!dashboardLoaded){dashboardData={notes:'',tasks:[],events:[],spotify:'',...state.dashboard};$('#dashboard-notes').value=dashboardData.notes;$('#spotify-link').value=dashboardData.spotify;dashboardLoaded=true;renderPersonalWidgets();}
   const games=[...state.apps].sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0)).slice(0,3);
-  $('#resume-games').innerHTML=games.length?games.map(a=>`<div class="resume-game"><button class="resume-art" data-open="${escape(a.id)}" aria-label="Voir ${escape(a.name)}"><img data-resume-cover="${escape(a.id)}" alt=""><span>${escape(a.name.slice(0,2))}</span></button><div><button class="resume-title" data-open="${escape(a.id)}">${escape(a.name)}</button><small>${escape(duration(a.seconds))}</small></div><button class="resume-play" data-play="${escape(a.id)}" aria-label="Jouer à ${escape(a.name)}">▷</button></div>`).join(''):'<p class="muted">Votre collection vous attend.</p><button id="dashboard-first-scan">Retrouver mes jeux</button>';
+  const favorites=state.apps.filter(a=>a.favorite).sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0)||a.name.localeCompare(b.name,'fr')).slice(0,8);
+  $('#resume-games').innerHTML=games.length?games.map(dashboardGameRow).join(''):'<p class="muted">Votre collection vous attend.</p><button id="dashboard-first-scan">Retrouver mes jeux</button>';
+  $('#favorite-games').innerHTML=favorites.length?favorites.map(dashboardGameRow).join(''):'<p class="widget-empty">Retrouvez vos jeux préférés ici. Cliquez sur l’étoile d’un jeu pour l’ajouter.</p>';
   $('#dashboard-first-scan')?.addEventListener('click',()=>{$('#scan').click();showOrbitPage('library');});
-  for(const a of games){const cover=coverCache.get(a.id);if(cover?.data)applyDashboardCover(a.id,cover);else loadCover(a.id);}
+  for(const a of [...games,...favorites]){const cover=coverCache.get(a.id);if(cover?.data)applyDashboardCover(a.id,cover);else loadCover(a.id);}
   $('#gaming-summary').textContent=`${state.apps.length} jeux · ${state.apps.filter(a=>a.progress==='playing').length} en cours · ${state.apps.filter(a=>a.progress==='completed').length} terminés`;
 };
-function applyDashboardCover(id,cover){const img=document.querySelector(`[data-resume-cover="${CSS.escape(id)}"]`);if(img&&cover?.data){img.onload=()=>img.classList.add('loaded');img.onerror=()=>img.classList.remove('loaded');img.src=cover.data;}}
+function applyDashboardCover(id,cover){if(!cover?.data)return;for(const img of document.querySelectorAll(`[data-resume-cover="${CSS.escape(id)}"]`)){img.onload=()=>img.classList.add('loaded');img.onerror=()=>img.classList.remove('loaded');img.src=cover.data;}}
 const originalApplyCover=applyCover;applyCover=(id,cover)=>{originalApplyCover(id,cover);applyDashboardCover(id,cover);};
 function renderPersonalWidgets(){
   $('#task-count').textContent=`${dashboardData.tasks.filter(t=>t.done).length}/${dashboardData.tasks.length}`;
@@ -38,3 +40,6 @@ showOrbitPage('dashboard');
 if(window.orbitLibraryReady)window.renderDashboard();
 
 document.querySelector('.window-drag').ondblclick=()=>{if(native)void call('windowControl','maximize');};document.querySelectorAll('[data-window]').forEach(b=>b.onclick=()=>{if(native)void call('windowControl',b.dataset.window);});
+
+function dashboardGameRow(a){return `<div class="resume-game"><button class="resume-art" data-open="${escape(a.id)}" aria-label="Voir ${escape(a.name)}"><img data-resume-cover="${escape(a.id)}" alt=""><span>${escape(a.name.slice(0,2))}</span></button><div><button class="resume-title" data-open="${escape(a.id)}">${escape(a.name)}</button><small>${escape(duration(a.seconds))}</small></div><button class="dashboard-star" data-favorite="${escape(a.id)}" aria-label="${a.favorite?'Retirer des favoris':'Ajouter aux favoris'}" aria-pressed="${Boolean(a.favorite)}">${a.favorite?'★':'☆'}</button><button class="resume-play" data-play="${escape(a.id)}" aria-label="Jouer à ${escape(a.name)}">▷</button></div>`;}
+$('#show-favorites').onclick=()=>{showOrbitPage('library');$('#collection-filter').value='favorites';$('#collection-filter').dispatchEvent(new Event('change'));};

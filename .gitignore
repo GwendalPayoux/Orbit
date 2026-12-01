@@ -5,3 +5,9 @@ dist/
 .tools/
 *-preview.png
 ui-preview.png
+
+# Local OAuth configuration and encrypted sessions
+client_secret*.json
+google-client*.json
+google-oauth*.json
+*.enc
