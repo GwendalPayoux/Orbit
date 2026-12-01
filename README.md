@@ -61,12 +61,22 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.6.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.7.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
-41 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
+44 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
 
 `scripts/verify-desktop.cjs` vérifie Electron réel dans un profil temporaire : sauvegarde de migration, bibliothèque limitée aux jeux, notes/évaluations persistantes, processus Windows et enregistrement avant fermeture. La détection réelle du poste de développement a trouvé 52 jeux sur trois volumes et six plateformes, ainsi qu’un historique pour les 34 jeux Steam. Un aperçu natif a été rendu avec de vraies pochettes récupérées en ligne ; aucun jeu tiers n’a été lancé par les tests.
 
 Les lancements effectifs sur chaque client, la mise à jour complète sur un poste propre et l’interface sur de vraies machines macOS/Linux restent à valider.
+
+## Dashboard (0.7.0)
+
+Orbit s’ouvre sur un dashboard adapté aux écrans portrait : horloge, derniers jeux, notes, tâches et événements locaux. Les données sont sauvegardées dans la bibliothèque et les notes sont enregistrées avant la fermeture et la mise à jour. Le fond est fixe, les panneaux translucides et les images des jeux monochromes.
+
+Collez un lien Spotify dans le widget musique pour afficher le lecteur officiel. Gmail et Google Agenda sont accessibles par des boutons vers le navigateur ; aucune synchronisation Google n’est encore configurée et aucun compteur de mails fictif n’est affiché. Une application OAuth Google est nécessaire pour lire ces données dans Orbit.
+
+Les doublons existants sont fusionnés au démarrage et après synchronisation, en privilégiant la fiche officielle. La sauvegarde `library-before-dashboard.json` conserve les données précédentes. Les pochettes manquantes sont recherchées aussi sur Wikipedia (titre correspondant), puis remplacées par l’icône locale quand elle est disponible. Les sources sont indiquées dans la fiche.
+
+Vérifications supplémentaires : `node scripts/verify-dashboard-ui.cjs` (Playwright), portrait 1080 × 1920 et fenêtre 480 × 900, persistance des notes/tâches/événements et nuances de gris.

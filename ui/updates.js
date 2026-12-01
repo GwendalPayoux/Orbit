@@ -7,7 +7,7 @@
   const banner = document.createElement('section');
   banner.id = 'update-banner'; banner.hidden = true; banner.setAttribute('aria-label', 'Mise à jour d’Orbit');
   banner.innerHTML = '<div><strong id="update-banner-title"></strong><p id="update-banner-message" role="status" aria-live="polite"></p></div><button class="primary" id="update-banner-action" type="button"></button><button id="update-details" type="button">Détails</button>';
-  document.querySelector('.heading').before(banner);
+  document.querySelector('main > header').after(banner);
   const modal = document.createElement('dialog');
   modal.id = 'update-dialog';
   modal.innerHTML = '<div class="dialog-heading"><h2>Mises à jour d’Orbit</h2><button id="update-close" type="button" aria-label="Fermer">×</button></div><p id="update-installed" class="muted"></p><h3 id="update-title"></h3><p id="update-message" role="status" aria-live="polite"></p><progress id="update-progress" max="100" aria-label="Téléchargement de la mise à jour" hidden></progress><p id="update-last-check" class="muted"></p><p id="update-restart-note" class="muted" hidden>Orbit va se fermer pour installer la mise à jour, puis redémarrer. Votre bibliothèque et vos sessions seront enregistrées.</p><div class="dialog-actions"><button id="update-check" type="button">Vérifier maintenant</button><button id="update-action" class="primary" type="button" hidden></button></div>';

@@ -15,17 +15,17 @@ const {chromium}=require('playwright');const {pathToFileURL}=require('node:url')
       scan:async()=>({state:copy(),added:0,summary:{volumes:2,warnings:[]}}),onUsage:fn=>{window.usage=fn;},onScanProgress:()=>{},onScanFinished:()=>{}
     };
   });
-  await page.goto(pathToFileURL(path.resolve('ui/index.html')).href);await page.locator('.game-card').first().waitFor();assert.equal(await page.locator('.game-card').count(),3);
+  await page.goto(pathToFileURL(path.resolve('ui/index.html')).href);await page.locator('#show-library').click();await page.locator('.game-card').first().waitFor();assert.equal(await page.locator('.game-card').count(),3);
   assert.equal(await page.locator('.game-title').first().textContent(),'Beta');await page.locator('#sort').selectOption('az');assert.equal(await page.locator('.game-title').first().textContent(),'Alpha');await page.locator('#sort').selectOption('rating');assert.equal(await page.locator('.game-title').first().textContent(),'Beta');
   await page.locator('[data-source="Steam"]').click();assert.equal(await page.locator('.game-card').count(),2);await page.locator('[data-filter="all"]').click();
-  await page.locator('#search').fill('Alpha');assert.equal(await page.locator('.game-card').count(),1);await page.locator('[data-open="a"]').first().click();
+  await page.locator('#search').fill('Alpha');assert.equal(await page.locator('.game-card').count(),1);await page.locator('[data-open="a"]:visible').first().click();
   await page.locator('[data-rate="5"]').click();await page.locator('#game-progress').selectOption('playing');await page.locator('#game-notes').fill('Reprendre la quête au château. <script>aucune exécution</script>');
   await page.waitForFunction(()=>document.querySelector('#save-state').textContent==='Enregistré');assert.equal(await page.evaluate(()=>window.testState().apps[0].rating),5);assert.match(await page.evaluate(()=>window.testState().apps[0].notes),/château/);
   await page.locator('#preferred-installation').selectOption('1');await page.locator('#detail-favorite').click();await page.locator('#close-game').click();await page.locator('#search').fill('');
   await page.locator('[data-filter="favorites"]').click();assert.equal(await page.locator('.game-card').count(),2);await page.locator('[data-filter="completed"]').click();assert.equal(await page.locator('.game-title').textContent(),'Beta');
-  await page.locator('[data-filter="all"]').click();await page.locator('[data-open="a"]').first().click();await page.locator('#detail-play').click();assert.deepEqual(await page.evaluate(()=>window.launchCalls),['a']);await page.locator('#close-game').click();
+  await page.locator('[data-filter="all"]').click();await page.locator('[data-open="a"]:visible').first().click();await page.locator('#detail-play').click();assert.deepEqual(await page.evaluate(()=>window.launchCalls),['a']);await page.locator('#close-game').click();
   await page.locator('#open-settings').click();await page.locator('#motion').uncheck();await page.locator('#theme').selectOption('light');assert.equal(await page.locator('body.light.reduce-motion').count(),1);await page.locator('#close-settings').click();
-  await page.reload();await page.locator('.game-card').first().waitFor();await page.locator('[data-open="a"]').first().click();assert.match(await page.locator('#game-notes').inputValue(),/château/);await page.locator('#close-game').click();
+  await page.reload();await page.locator('#show-library').click();await page.locator('.game-card').first().waitFor();await page.locator('[data-open="a"]:visible').first().click();assert.match(await page.locator('#game-notes').inputValue(),/château/);await page.locator('#close-game').click();
   await page.evaluate(()=>window.usage({running:['a'],pending:[],apps:[{id:'a',seconds:180,lastUsed:Date.now()}]}));assert.equal(await page.locator('[data-usage="a"]').textContent(),'En cours de jeu');assert.equal(await page.locator('[data-play="a"]').first().isDisabled(),true);
   await page.locator('#list-view').click();assert.equal(await page.locator('#games.list').count(),1);assert.deepEqual(errors,[]);
   console.log('Gaming UI verified: sorting, stores, search, ratings, autosaved notes, favorites, progress, launch, preferences, persistence and usage.');

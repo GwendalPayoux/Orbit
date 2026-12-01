@@ -21,7 +21,7 @@ class CoverService{
     if(!refresh&&index[key]?.file){const data=await this.read(path.join(this.folder,index[key].file)).catch(()=>null);if(data)return {data,source:index[key].source,storeAppId:index[key].storeAppId};}
     if(!refresh)for(const file of game.coverLocal||[]){const data=await this.read(file).catch(()=>null);if(data)return {data,source:'Installation locale'};}
     if(!online)return null;
-    if(!refresh&&index[key]?.missing&&Date.now()-index[key].checked<86400000)return null;
+    if(!refresh&&index[key]?.missing&&index[key].version===2&&Date.now()-index[key].checked<86400000)return null;
     let appId=game.steamAppId;
     try{
       await new Promise(resolve=>setTimeout(resolve,300));
@@ -31,7 +31,7 @@ class CoverService{
         const bytes=await responseBytes(response,1024*1024);const items=JSON.parse(bytes.toString('utf8')).items||[];
         const match=items.find(item=>titleKey(item.name)===titleKey(game.name));appId=match?.id;
       }
-      if(!/^\d+$/.test(String(appId||''))){index[key]={missing:true,checked:Date.now()};await this.persist();return null;}
+      if(!/^\d+$/.test(String(appId||'')))return this.reference(game,key);
       const urls=[`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,`https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`,`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`];
       for(const url of urls){
         const response=await this.fetch(url,{signal:AbortSignal.timeout(12000),redirect:'error'});if(!response.ok)continue;
@@ -40,8 +40,24 @@ class CoverService{
         index[key]={file,source:'Steam',storeAppId:String(appId),url,checked:Date.now()};await this.persist();
         return {data:'data:'+mime+';base64,'+bytes.toString('base64'),source:'Steam',storeAppId:String(appId)};
       }
-      index[key]={missing:true,checked:Date.now()};await this.persist();return null;
-    }catch{return null;}
+      return this.reference(game,key);
+    }catch{return this.reference(game,key);}
+  }
+  async reference(game,key){
+    // Search encyclopaedic reference pages, accepting only the game's exact title.
+    try{
+      const params=new URLSearchParams({action:'query',format:'json',generator:'search',gsrsearch:game.name+' video game',gsrnamespace:'0',gsrlimit:'5',prop:'pageimages|info',inprop:'url',piprop:'thumbnail',pithumbsize:'700',pilicense:'any'});
+      const response=await this.fetch('https://en.wikipedia.org/w/api.php?'+params,{signal:AbortSignal.timeout(10000),redirect:'error'});
+      if(response.ok){const json=JSON.parse((await responseBytes(response,1024*1024)).toString());
+        const clean=name=>titleKey(name).replace(/ (?:video game|\d{4} video game)$/,'').replaceAll(' ','');
+        const page=Object.values(json.query?.pages||{}).find(p=>clean(p.title)===clean(game.name)&&p.thumbnail?.source);
+        if(page){const url=new URL(page.thumbnail.source);if(url.protocol==='https:'&&url.hostname==='upload.wikimedia.org'){
+          const image=await this.fetch(url.href,{signal:AbortSignal.timeout(12000),redirect:'error'});
+          if(image.ok){const bytes=await responseBytes(image,5*1024*1024),mime=imageType(bytes);if(mime){const file=key+'.image';await fs.writeFile(path.join(this.folder,file),bytes);this.index[key]={file,source:'Wikipedia · '+page.title,url:page.fullurl,checked:Date.now()};await this.persist();return {data:'data:'+mime+';base64,'+bytes.toString('base64'),source:this.index[key].source};}}
+        }}
+      }
+    }catch{}
+    this.index[key]={missing:true,version:2,checked:Date.now()};await this.persist();return null;
   }
   async custom(game,file){const job=this.tail.catch(()=>{}).then(()=>this.writeCustom(game,file));this.tail=job;return job;}
   async writeCustom(game,file){

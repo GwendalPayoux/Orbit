@@ -130,14 +130,44 @@ async function discoverGames({extraRoots=[],signal,onProgress=()=>{},platform=pr
   if(platform==='win32')for(const g of byInstall.values()){if(signal?.aborted)throw Error('Analyse annulée');const i=g.installations[0];i.processExecutables=await findExecutables(i.installDir,g.name);}
   return {games:[...byInstall.values()],summary:{volumes:roots.length,found:byInstall.size,warnings}};
 }
+
+// Collapse cosmetic title variants only. Editions and sequels retain their identity.
+function canonicalTitle(name){return titleKey(name).replace(/^gmod$/,'garrysmod').replace(/\bgarry s mod\b/g,'garrysmod').replace(/\bgarrys mod\b/g,'garrysmod').replace(/\b(win64|win32|x64|x86|64 bit|32 bit|shipping|executable)\b/g,'').replace(/\b(game of the year) edition\b/g,'$1').replace(/\s+/g,'').trim();}
+function sameGame(a,b){
+  const ai=a.installations||[],bi=b.installations||[];
+  if(ai.some(i=>bi.some(j=>i.launcher===j.launcher&&i.storeId&&i.storeId===j.storeId)))return true;
+  const physical=i=>[i.executable,i.launch?.kind==='file'?i.launch.file:null].filter(Boolean).map(f=>String(f).replace(/\\/g,'/').toLowerCase());
+  if(ai.some(i=>bi.some(j=>physical(i).some(f=>physical(j).includes(f)))))return true;
+  const manualInside=(manual,official)=>manual.filter(i=>i.launcher==='Manuel').some(i=>official.filter(j=>j.launcher!=='Manuel'&&j.installDir).some(j=>{const root=String(j.installDir).replace(/\\/g,'/').replace(/\/$/,'').toLowerCase();return root.length>5&&physical(i).some(f=>f.startsWith(root+'/'));}));
+  if(manualInside(ai,bi)||manualInside(bi,ai))return true;
+  return Boolean(canonicalTitle(a.name))&&canonicalTitle(a.name)===canonicalTitle(b.name);
+}
+function deduplicateGames(state){
+  const official=a=>(a.installations||[]).some(i=>i.launcher!=='Manuel');
+  const ordered=[...state.apps].sort((a,b)=>Number(official(b))-Number(official(a))||(b.lastUsed||0)-(a.lastUsed||0));
+  const result=[];
+  for(const game of ordered){const keep=result.find(a=>sameGame(a,game));if(!keep){result.push(game);continue;}
+    keep.seconds=Math.max(keep.seconds||0,game.seconds||0);keep.lastUsed=Math.max(keep.lastUsed||0,game.lastUsed||0);keep.favorite=Boolean(keep.favorite||game.favorite);keep.rating??=game.rating;
+    if(game.notes&&game.notes!==keep.notes)keep.notes=keep.notes?keep.notes+'\n\n'+game.notes:game.notes;
+    if((!keep.progress||keep.progress==='backlog')&&game.progress)keep.progress=game.progress;
+    keep.coverLocal=[...new Set([...(keep.coverLocal||[]),...(game.coverLocal||[])])];keep.steamAppId||=game.steamAppId;
+    keep.installations||=[];
+    for(const i of game.installations||[])if(!keep.installations.some(j=>j.launcher===i.launcher&&j.storeId===i.storeId))keep.installations.push(i);
+    // Keep an official launch target first; never discard journals from removed cards.
+    keep.installations.sort((a,b)=>Number(a.launcher==='Manuel')-Number(b.launcher==='Manuel'));
+    keep.preferredInstallation=Math.max(0,keep.installations.findIndex(i=>i.installed!==false));
+  }
+  state.apps=result;return state;
+}
+
 function mergeGames(state,found,createId){
   let added=0;for(const candidate of found){if(!candidate.name?.trim())continue;const keys=candidate.installations.map(i=>i.launcher+':'+i.storeId);
-    let existing=state.apps.find(a=>titleKey(a.name)===titleKey(candidate.name)||a.installations?.some(i=>keys.includes(i.launcher+':'+i.storeId)));
+    let existing=state.apps.find(a=>sameGame(a,candidate));
     if(!existing){existing={...candidate,id:createId(),seconds:candidate.seconds||0,lastUsed:candidate.lastUsed||0,favorite:false,rating:null,notes:'',progress:'backlog'};state.apps.push(existing);added++;}
-    else{existing.installations||=[];for(const installation of candidate.installations){const index=existing.installations.findIndex(i=>i.launcher===installation.launcher&&i.storeId===installation.storeId);if(index>=0)existing.installations[index]=installation;else existing.installations.push(installation);}for(const field of ['steamAppId','coverLocal'])if(candidate[field])existing[field]=candidate[field];if(!existing.executable&&candidate.executable)existing.executable=candidate.executable;if(existing.preferredInstallation===undefined)existing.preferredInstallation=Math.max(0,existing.installations.findIndex(i=>i.launcher!=='Manuel'));}
+    else{if(!(existing.installations||[]).some(i=>i.launcher!=='Manuel')&&candidate.installations.some(i=>i.launcher!=='Manuel'))existing.name=candidate.name;existing.installations||=[];for(const installation of candidate.installations){const index=existing.installations.findIndex(i=>i.launcher===installation.launcher&&i.storeId===installation.storeId);if(index>=0)existing.installations[index]=installation;else existing.installations.push(installation);}for(const field of ['steamAppId','coverLocal'])if(candidate[field])existing[field]=candidate[field];if(!existing.executable&&candidate.executable)existing.executable=candidate.executable;if(existing.preferredInstallation===undefined)existing.preferredInstallation=Math.max(0,existing.installations.findIndex(i=>i.launcher!=='Manuel'));}
     existing.installed=true;
     existing.seconds=Math.max(existing.seconds||0,candidate.seconds||0);existing.lastUsed=Math.max(existing.lastUsed||0,candidate.lastUsed||0);
-  }return {added};
+  }deduplicateGames(state);return {added};
 }
 async function reconcileInstalled(state,found,{uncertain=false}={}){
   const seen=new Set(found.flatMap(a=>a.installations.map(i=>i.launcher+':'+i.storeId)));
@@ -164,4 +194,4 @@ function editGame(a,changes){
   Object.assign(a,next);
 }
 function allowedLaunch(launch){if(launch?.kind==='file')return typeof launch.file==='string'&&path.isAbsolute(launch.file);if(launch?.kind==='aumid')return /^[\w.\-]+![\w.\-]+$/.test(launch.aumid);return launch?.kind==='uri'&&/^(steam:\/\/rungameid\/\d+|uplay:\/\/launch\/\d+\/0|com\.epicgames\.launcher:\/\/apps\/[\w%:.-]+\?action=launch&silent=true)$/.test(launch.uri);}
-module.exports={parseVdf,xmlAttributes,titleKey,safeJoin,steamHistory,steamGames,epicGames,xboxGame,registryGames,discoverGames,mergeGames,migrateGaming,reconcileInstalled,editGame,allowedLaunch,findExecutable,findExecutables};
+module.exports={deduplicateGames,canonicalTitle,sameGame,parseVdf,xmlAttributes,titleKey,safeJoin,steamHistory,steamGames,epicGames,xboxGame,registryGames,discoverGames,mergeGames,migrateGaming,reconcileInstalled,editGame,allowedLaunch,findExecutable,findExecutables};

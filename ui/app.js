@@ -41,7 +41,7 @@ function render(){
   coverObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){loadCover(entry.target.dataset.cover);coverObserver.unobserve(entry.target);}},{rootMargin:'150px'});document.querySelectorAll('[data-cover]').forEach(img=>coverObserver.observe(img));
   $('#empty').hidden=games.length>0;$('#empty-message').textContent=state.apps.length?'Aucun jeu ne correspond à ces filtres. Modifiez la recherche ou la plateforme.':'Synchronisez vos bibliothèques pour retrouver les jeux installés sur vos disques.';$('#empty-scan').hidden=state.apps.length>0;
   $('#library-summary').textContent=native?`${state.apps.length} jeu${state.apps.length!==1?'x':''} · ${sources.length} plateforme${sources.length!==1?'s':''} · Bibliothèque locale`:'Aperçu interactif · Jeux d’exemple';
-  renderFeatured();renderUsage();
+  renderFeatured();window.renderDashboard?.();renderUsage();
 }
 function renderFeatured(){
   const a=filtered().sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0))[0];$('#featured').hidden=!a;if(!a)return;
@@ -92,8 +92,8 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.open)openGame(b.dataset.open);
   if(b.dataset.play){b.disabled=true;await launchGame(b.dataset.play);renderUsage();}
-  if(b.dataset.filter){filter=b.dataset.filter;sourceFilter='';render();}
-  if(b.dataset.source){sourceFilter=sourceFilter===b.dataset.source?'':b.dataset.source;filter='all';render();}
+  if(b.dataset.filter){window.showOrbitPage?.('library');filter=b.dataset.filter;sourceFilter='';render();}
+  if(b.dataset.source){window.showOrbitPage?.('library');sourceFilter=sourceFilter===b.dataset.source?'':b.dataset.source;filter='all';render();}
   if(b.dataset.favorite){const a=state.apps.find(a=>a.id===b.dataset.favorite);await patch(a.id,{favorite:!a.favorite});}
   if(b.dataset.rate&&detailId){const a=state.apps.find(a=>a.id===detailId),rating=Number(b.dataset.rate);await patch(detailId,{rating:a.rating===rating?null:rating});}
 });
@@ -112,12 +112,10 @@ function renderFolders(){$('#library-folders').innerHTML=state.libraryFolders.ma
 $('#add-folder').onclick=async()=>{const next=await call('addFolder');if(next){accept(next);renderFolders();toast('Dossier ajouté. Synchronisez vos jeux pour le parcourir.');}};
 async function setting(changes){const next=await call('settings',changes);if(next)accept(next);}
 $('#theme').onchange=()=>setting({theme:$('#theme').value});$('#motion').onchange=()=>setting({motion:$('#motion').checked});$('#auto-covers').onchange=()=>{coverCache.clear();void setting({autoCovers:$('#auto-covers').checked});};$('#auto-scan').onchange=()=>setting({autoScan:$('#auto-scan').checked});
-const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');let parallaxFrame=0;
-document.addEventListener('pointermove',e=>{if(!state.settings.motion||reduceMotion.matches||parallaxFrame)return;parallaxFrame=requestAnimationFrame(()=>{document.documentElement.style.setProperty('--mx',`${(e.clientX/innerWidth-.5)*35}px`);document.documentElement.style.setProperty('--my',`${(e.clientY/innerHeight-.5)*25}px`);parallaxFrame=0;});});
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyTheme);
 window.addEventListener('pagehide',()=>{if(detailId)void saveNotes();});
-window.orbitFlushNotes=saveNotes;
-if(window.orbit?.onBeforeClose)window.orbit.onBeforeClose(async()=>{const ok=await saveNotes();try{await window.orbit.closeReady(ok);}catch{}});
+window.orbitFlushNotes=async()=>await saveNotes()&&await (window.flushDashboard?.()??true);
+if(window.orbit?.onBeforeClose)window.orbit.onBeforeClose(async()=>{const ok=await window.orbitFlushNotes();try{await window.orbit.closeReady(ok);}catch{}});
 if(window.orbit?.onLibrary)window.orbit.onLibrary(accept);
 if(window.orbit?.onScanProgress)window.orbit.onScanProgress(p=>scanningState(true,p.message||'Lecture des installations…'));
 if(window.orbit?.onScanFinished)window.orbit.onScanFinished(result=>{scanningState(false);if(result.state)accept(result.state);if(result.error)toast(result.error);});
