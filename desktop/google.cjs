@@ -134,8 +134,8 @@ class GoogleService extends EventEmitter {
     const root = 'https://www.googleapis.com/calendar/v3';
     let pageToken, calendars = [];const hasList=(this.tokens?.scope||'').split(' ').includes(SCOPES.calendars);
     if(hasList)do { const result = await this.api(root + '/users/me/calendarList?' + new URLSearchParams({ maxResults: '250', ...(pageToken ? { pageToken } : {}) })); calendars.push(...(result.items || [])); pageToken = result.nextPageToken; } while (pageToken && calendars.length < 500);
-    const selected = calendars.filter(c => !c.deleted && (c.primary || c.selected)).slice(0, 25);
-    if (!selected.length) selected.push({ id: 'primary', summary: 'Agenda principal' });
+    const selected = calendars.filter(c => !c.deleted && !/#weeknum@group\.v\.calendar\.google\.com/i.test(c.id||'') && !/^(?:num[eé]ros? de semaines?|week numbers?)$/i.test((c.summary||'').trim()) && (c.primary || c.selected)).slice(0, 25);
+    if (!selected.length&&(!hasList||!calendars.length)) selected.push({ id: 'primary', summary: 'Agenda principal' });
     const parameters = new URLSearchParams({ timeMin: new Date().toISOString(), timeMax: new Date(Date.now() + 30 * 86400000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '20' });
     const results = await Promise.allSettled(selected.map(async calendar => {
       const value = await this.api(root + '/calendars/' + encodeURIComponent(calendar.id) + '/events?' + parameters);

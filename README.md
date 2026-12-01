@@ -65,7 +65,7 @@ L’installateur Windows local est `dist/Orbit Setup 0.10.1.exe`. Le moteur de m
 
 ## Vérifications
 
-73 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
+77 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
 
 `scripts/verify-desktop.cjs` vérifie Electron réel dans un profil temporaire : sauvegarde de migration, bibliothèque limitée aux jeux, notes/évaluations persistantes, processus Windows et enregistrement avant fermeture. La détection réelle du poste de développement a trouvé 52 jeux sur trois volumes et six plateformes, ainsi qu’un historique pour les 34 jeux Steam. Un aperçu natif a été rendu avec de vraies pochettes récupérées en ligne ; aucun jeu tiers n’a été lancé par les tests.
 
@@ -113,7 +113,7 @@ Les jetons et la configuration sont chiffrés dans le profil utilisateur (`spoti
 
 La progression est extrapolée visuellement entre les états confirmés par Spotify. L’état est actualisé toutes les quinze secondes lorsque la fenêtre est visible, les appareils environ toutes les minutes et les playlists environ toutes les dix minutes ; les commandes sont confirmées par une lecture d’état et une vérification complémentaire après leur exécution. Les réponses 204, 401, 403, 404 et 429 sont prises en compte, le délai Retry-After est respecté et une déconnexion empêche les réponses anciennes de restaurer les données.
 
-Vérifications : `node --test` (73 tests), `node scripts/verify-spotify-player-ui.cjs` (contrôles et appareils simulés, portrait et fenêtre étroite), `node scripts/verify-spotify-native.cjs` (import du Client ID, chiffrement réel du système, contrôles déconnectés et persistance), disposition des playlists sous le lecteur et absence des anciennes commandes. Ces tests n’utilisent ni compte Spotify personnel ni lecture audio réelle.
+Vérifications : `node --test` (77 tests), `node scripts/verify-spotify-player-ui.cjs` (contrôles et appareils simulés, portrait et fenêtre étroite), `node scripts/verify-spotify-native.cjs` (import du Client ID, chiffrement réel du système, contrôles déconnectés et persistance), disposition des playlists sous le lecteur et absence des anciennes commandes. Ces tests n’utilisent ni compte Spotify personnel ni lecture audio réelle.
 
 ### Moteur audio et signature DRM
 
@@ -122,3 +122,9 @@ La version 0.10.1 utilise directement le lecteur intégré au clic sur Lire. Wid
 `node scripts/verify-spotify-drm.cjs` vérifie le chargement réel de Widevine et MediaKeys. `node scripts/verify-spotify-audio-native.cjs` vérifie le processus isolé avec le vrai moteur DRM et un SDK simulé. Ces scripts nécessitent Playwright.
 
 
+
+## Dashboard et préférences (0.11.0)
+
+La colonne gauche contient Spotify, Google Agenda et les mails ; la colonne droite contient les jeux récents, favoris, notes puis tâches. Les numéros de semaine Google sont exclus. Les préférences sont divisées en Général, Bibliothèque, Spotify et Google, avec navigation au clavier et configuration avancée repliée.
+
+Les commandes locales disponibles (lecture/pause, précédent/suivant, position et volume) passent par le SDK. Les états du lecteur portent un numéro de révision pour rejeter les événements tardifs. Les réponses HTTP de commandes réussies ne sont pas analysées comme des données JSON. L’API reste utilisée pour les playlists, le démarrage d’un contexte, l’aléatoire et la répétition.

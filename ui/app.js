@@ -107,7 +107,7 @@ function scanningState(active,message=''){scanning=active;$('#scan').textContent
 async function scan(){if(scanning){await call('scanCancel');return;}scanningState(true,'Recherche de vos bibliothèques…');const result=await call('scan');scanningState(false);if(result?.state){accept(result.state);if(native)toast(`${result.added} nouveau(x) jeu(x) · ${result.summary?.volumes||0} volume(s) analysé(s).${result.summary?.warnings?.length?' Certains emplacements sont inaccessibles.':''}`);}}
 $('#scan').onclick=$('#empty-scan').onclick=scan;$('#add').onclick=$('#empty-add').onclick=async()=>{const next=await call('add');if(next)accept(next);};
 $('#collection-filter').onchange=()=>{filter=$('#collection-filter').value;sourceFilter='';render();};$('#search').oninput=render;$('#sort').onchange=render;$('#list-view').onclick=()=>{const list=$('#games').classList.toggle('list');$('#list-view').setAttribute('aria-pressed',String(list));};
-$('#open-settings').onclick=()=>{renderFolders();$('#settings-dialog').showModal();};$('#close-settings').onclick=()=>$('#settings-dialog').close();
+$('#open-settings').onclick=()=>{renderFolders();window.selectPreference?.('general');$('#settings-dialog').showModal();};$('#close-settings').onclick=()=>$('#settings-dialog').close();
 function renderFolders(){$('#library-folders').innerHTML=state.libraryFolders.map(p=>`<p>${escape(p)}</p>`).join('');}
 $('#add-folder').onclick=async()=>{const next=await call('addFolder');if(next){accept(next);renderFolders();toast('Dossier ajouté. Synchronisez vos jeux pour le parcourir.');}};
 async function setting(changes){const next=await call('settings',changes);if(next)accept(next);}

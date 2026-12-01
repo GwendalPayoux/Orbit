@@ -1,5 +1,11 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs/promises');const path=require('node:path');const os=require('node:os');const crypto=require('node:crypto');const {GoogleService,clientConfig,SCOPES,safeGoogleLink}=require('../desktop/google.cjs');
 const config={installed:{client_id:'123-orbit.apps.googleusercontent.com',client_secret:'fixture-desktop-secret'}};
+
+test('Google week-number calendars are excluded without hiding normal appointments',async t=>{
+  const mock=googleFixture({fetcher:async url=>url.includes('/calendarList?')?Response.json({items:[{id:'primary',primary:true,summary:'Personnel'},{id:'fr.french#weeknum@group.v.calendar.google.com',selected:true,summary:'Numéros de semaine'}]}):null});
+  const service=await fixture(t,{fetcher:mock.fetcher});await service.configure(config);service.tokens={access_token:'fixture-access',refresh_token:'refresh',expires:Date.now()+3600000,scope:Object.values(SCOPES).join(' ')};
+  const state=await service.sync();assert.equal(state.calendar.items.length,1);assert.equal(state.calendar.items[0].title,'Session coop');assert.ok(mock.calls.every(c=>!c.url.includes('weeknum')));
+});
 function secureStore(){const key=crypto.randomBytes(32);return {available:()=>true,encrypt:text=>{const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv),bytes=Buffer.concat([c.update(text),c.final()]);return Buffer.concat([iv,c.getAuthTag(),bytes]);},decrypt:bytes=>{const d=crypto.createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));d.setAuthTag(bytes.subarray(12,28));return Buffer.concat([d.update(bytes.subarray(28)),d.final()]).toString();}};}
 async function fixture(t,overrides={}){const folder=await fs.mkdtemp(path.join(os.tmpdir(),'orbit-google-test-'));const service=new GoogleService({folder,secure:secureStore(),openExternal:async()=>{},...overrides});t.after(async()=>{service.dispose();await service.disk.catch(()=>{});assert.equal(path.dirname(folder),path.resolve(os.tmpdir()));await fs.rm(folder,{recursive:true,force:true});});await service.init();return service;}
 function googleFixture(extra={}){const calls=[];return {calls,fetcher:async(url,options={})=>{url=String(url);calls.push({url,options});if(extra.fetcher){const result=await extra.fetcher(url,options);if(result)return result;}

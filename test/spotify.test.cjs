@@ -1,5 +1,21 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs/promises');const path=require('node:path');const os=require('node:os');const crypto=require('node:crypto');const {SpotifyService,SCOPES,contentUri,artwork,playback}=require('../desktop/spotify.cjs');
 const CLIENT='11111111111111111111111111111111';
+
+test('successful command responses may be empty or plain text while data endpoints still require JSON',async t=>{
+  const {service,data}=await ready(t);const original=data.fetcher;
+  service.fetch=async(url,options)=>options?.method!=='GET'&&!String(url).endsWith('/token')?new Response('OK',{status:200}):original(url,options);
+  await service.command('shuffle',true);assert.equal(service.snapshot().error,'');
+  service.fetch=async()=>new Response('not json',{status:200});await assert.rejects(service.api('/v1/me'),/invalide/);
+});
+
+test('local SDK controls bypass remote command endpoints and remote polls cannot revert local volume',async t=>{
+  const {service,data}=await ready(t),calls=[];let paused=false,position=30000,volume=.6;
+  service.audio={snapshot:()=>({phase:'ready',deviceId:'one'}),stop:async()=>{},command:async(action,value)=>{calls.push(action);if(action==='pause')paused=true;if(action==='play')paused=false;if(action==='seek')position=value;if(action==='volume')volume=value/100;service.acceptLocalState({paused,position,duration:180000,shuffle:false,repeat_mode:0,track_window:{current_track:data.player.item},disallows:{}},volume);}};
+  const writes=data.calls.filter(c=>c.method!=='GET').length;
+  await service.command('volume',35);await service.command('pause');await service.command('seek',45000);await service.command('play');await service.command('next');await service.command('previous');
+  assert.deepEqual(calls,['volume','pause','seek','play','next','previous']);assert.equal(data.calls.filter(c=>c.method!=='GET').length,writes);
+  service.devicesAt=0;await service.sync();assert.equal(service.snapshot().playback.device.volume,35);assert.equal(service.snapshot().devices.find(d=>d.id==='one').volume,35);assert.equal(service.snapshot().playback.progress,45000);assert.equal(service.snapshot().playback.item.name,'Titre <script>');
+});
 function secureStore(){const key=crypto.randomBytes(32);return {available:()=>true,encrypt:x=>{const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',key,iv),bytes=Buffer.concat([c.update(x),c.final()]);return Buffer.concat([iv,c.getAuthTag(),bytes]);},decrypt:x=>{const d=crypto.createDecipheriv('aes-256-gcm',key,x.subarray(0,12));d.setAuthTag(x.subarray(12,28));return Buffer.concat([d.update(x.subarray(28)),d.final()]).toString();}};}
 async function fixture(t,options={}){const folder=await fs.mkdtemp(path.join(os.tmpdir(),'orbit-spotify-test-'));const service=new SpotifyService({folder,secure:secureStore(),openExternal:async()=>{},port:0,...options});t.after(async()=>{service.dispose();await service.disk.catch(()=>{});assert.equal(path.dirname(folder),path.resolve(os.tmpdir()));await fs.rm(folder,{recursive:true,force:true});});await service.init();return service;}
 function mock(){const calls=[],devices=[{id:'one',name:'PC',is_active:true,is_restricted:false,volume_percent:60,supports_volume:true},{id:'two',name:'Enceinte',is_active:false,is_restricted:false,volume_percent:40,supports_volume:false}];let player={is_playing:true,progress_ms:30000,shuffle_state:false,repeat_state:'off',device:devices[0],actions:{disallows:{}},item:{uri:'spotify:track:song1',name:'Titre <script>',duration_ms:180000,type:'track',explicit:true,artists:[{name:'Artiste'}],album:{name:'Album',images:[{url:'https://i.scdn.co/image/cover'}]},external_urls:{spotify:'https://open.spotify.com/track/song1'}}};return {calls,devices,get player(){return player;},fetcher:async(url,options={})=>{url=String(url);calls.push({url,...options});if(url.endsWith('/api/token'))return Response.json({access_token:'fixture-access',refresh_token:'fixture-refresh',expires_in:3600,scope:SCOPES.join(' ')});assert.equal(options.headers.Authorization,'Bearer fixture-access');const u=new URL(url),p=u.pathname;
