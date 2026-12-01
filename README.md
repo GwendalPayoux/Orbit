@@ -61,7 +61,7 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.10.1.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.11.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
@@ -128,3 +128,4 @@ La version 0.10.1 utilise directement le lecteur intégré au clic sur Lire. Wid
 La colonne gauche contient Spotify, Google Agenda et les mails ; la colonne droite contient les jeux récents, favoris, notes puis tâches. Les numéros de semaine Google sont exclus. Les préférences sont divisées en Général, Bibliothèque, Spotify et Google, avec navigation au clavier et configuration avancée repliée.
 
 Les commandes locales disponibles (lecture/pause, précédent/suivant, position et volume) passent par le SDK. Les états du lecteur portent un numéro de révision pour rejeter les événements tardifs. Les réponses HTTP de commandes réussies ne sont pas analysées comme des données JSON. L’API reste utilisée pour les playlists, le démarrage d’un contexte, l’aléatoire et la répétition.
+
