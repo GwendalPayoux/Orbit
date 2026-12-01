@@ -61,7 +61,7 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.7.1.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.7.2.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
@@ -71,7 +71,7 @@ L’installateur Windows local est `dist/Orbit Setup 0.7.1.exe`. Le moteur de mi
 
 Les lancements effectifs sur chaque client, la mise à jour complète sur un poste propre et l’interface sur de vraies machines macOS/Linux restent à valider.
 
-## Dashboard (0.7.1)
+## Dashboard (0.7.2)
 
 Orbit s’ouvre sur un dashboard adapté aux écrans portrait : horloge, derniers jeux, notes, tâches et événements locaux. Les données sont sauvegardées dans la bibliothèque et les notes sont enregistrées avant la fermeture et la mise à jour. Le fond est fixe, les panneaux translucides et les images des jeux monochromes.
 

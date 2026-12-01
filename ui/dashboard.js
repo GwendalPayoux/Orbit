@@ -35,4 +35,4 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('change',async e=>{if(e.target.dataset.task){const previous=structuredClone(dashboardData.tasks);if(!await saveDashboard({tasks:previous.map(t=>t.id===e.target.dataset.task?{...t,done:e.target.checked}:t)}))dashboardData.tasks=previous;renderPersonalWidgets();}});
 showOrbitPage('dashboard');
 
-if(!native)window.renderDashboard();
+if(window.orbitLibraryReady)window.renderDashboard();

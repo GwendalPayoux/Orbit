@@ -18,7 +18,7 @@ async function call(method,...args){
     localStorage.setItem('orbit-gaming-preview',JSON.stringify(state));return structuredClone(state);
   }catch(error){toast(error.message||'Cette action n’a pas pu aboutir.');return null;}
 }
-function accept(next){state=normalize(next);render();}
+function accept(next){state=normalize(next);window.orbitLibraryReady=true;render();}
 async function patch(id,changes){const next=await call('update',id,changes);if(next){accept(next);if(detailId===id)renderDetailStats();return true;}return false;}
 function duration(seconds){if(!seconds)return 'Pas encore joué';return seconds<3600?`${Math.max(1,Math.floor(seconds/60))} min de jeu`:`${(seconds/3600).toLocaleString('fr-FR',{maximumFractionDigits:1})} h de jeu`;}
 function platforms(a){return [...new Set((a.installations||[]).filter(i=>i.installed!==false).map(i=>i.launcher))];}
