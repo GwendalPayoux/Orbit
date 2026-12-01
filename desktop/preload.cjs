@@ -5,7 +5,7 @@ function subscribe(channel, listener) {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 contextBridge.exposeInMainWorld('orbit', {
-  ...Object.fromEntries(['googleStatus','googleConfigure','googleConnect','googleCancel','googleSync','googleDisconnect','googleOpen','googleHelp','googlePermissions','windowControl','dashboard','service','library','scan','scanCancel','add','addFolder','update','remove','theme','settings','launch','relink','cover','coverRefresh','coverChoose'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
+  ...Object.fromEntries(['spotifyOpen','googleStatus','googleConfigure','googleConnect','googleCancel','googleSync','googleDisconnect','googleOpen','googleHelp','googlePermissions','windowControl','dashboard','service','library','scan','scanCancel','add','addFolder','update','remove','theme','settings','launch','relink','cover','coverRefresh','coverChoose'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
   onGoogle: listener => subscribe('google:state',listener),
   onLibrary: listener => subscribe('library:state',listener),
   onScanFinished: listener => subscribe('scan:finished',listener),
