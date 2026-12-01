@@ -1,18 +1,21 @@
 {
   "name": "orbit-launcher",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Votre dashboard personnel et votre bibliothèque de jeux.",
   "main": "desktop/main.cjs",
   "author": "Orbit",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/GwendalPayoux/Orbit.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GwendalPayoux/Orbit.git"
+  },
   "scripts": {
     "start": "electron .",
     "test": "node --test",
     "dist": "electron-builder --config electron-builder.config.cjs --publish never"
   },
   "devDependencies": {
-    "electron": "^44.0.0",
+    "electron": "https://github.com/castlabs/electron-releases/archive/refs/tags/v44.10.1+wvcus.tar.gz",
     "electron-builder": "^26.0.12"
   },
   "build": {
@@ -27,7 +30,12 @@
       "target": "nsis"
     },
     "mac": {
-      "target": ["dmg", "zip"],
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "entitlements": "desktop/entitlements.mac.plist",
+      "entitlementsInherit": "desktop/entitlements.mac.plist",
       "category": "public.app-category.utilities"
     },
     "linux": {

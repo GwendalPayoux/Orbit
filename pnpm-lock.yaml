@@ -13,8 +13,8 @@ importers:
         version: 6.8.9(supports-color@7.2.0)
     devDependencies:
       electron:
-        specifier: ^44.0.0
-        version: 44.7.2(supports-color@7.2.0)
+        specifier: https://github.com/castlabs/electron-releases/archive/refs/tags/v44.10.1+wvcus.tar.gz
+        version: https://github.com/castlabs/electron-releases/archive/refs/tags/v44.10.1+wvcus.tar.gz(supports-color@7.2.0)
       electron-builder:
         specifier: ^26.0.12
         version: 26.15.3(electron-builder-squirrel-windows@26.15.3)(supports-color@7.2.0)
@@ -381,8 +381,9 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@44.7.2:
-    resolution: {integrity: sha512-u3Pbz0Hi1sSSwBMz2v8LiagsfUG4QURPUe/qphM+g4THKP8o4BYdnuboyhlLO8HIC/KfV5rvltyacbP4jEq9yw==}
+  electron@https://github.com/castlabs/electron-releases/archive/refs/tags/v44.10.1+wvcus.tar.gz:
+    resolution: {integrity: sha512-xmPwBdo1NtRX/yl0apsSitILOa9WrtteFVNgkZUKrQsMPJol5Psx8N4zl+7YDaswzWJqVpiM2RbDSA3dVAlfNg==, tarball: https://github.com/castlabs/electron-releases/archive/refs/tags/v44.10.1+wvcus.tar.gz}
+    version: 44.10.1
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -1578,7 +1579,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@44.7.2(supports-color@7.2.0):
+  electron@https://github.com/castlabs/electron-releases/archive/refs/tags/v44.10.1+wvcus.tar.gz(supports-color@7.2.0):
     dependencies:
       '@electron-internal/extract-zip': 1.0.5
       '@electron/get': 5.1.0(supports-color@7.2.0)

@@ -16,6 +16,8 @@ Les versions 0.1.0 et 0.2.0 ne contiennent pas ce mécanisme. Il faut installer 
 
 Les secrets de signature du workflow sont séparés : `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` pour Windows, `MAC_CSC_LINK`/`MAC_CSC_KEY_PASSWORD` pour macOS, ainsi que `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` et `APPLE_TEAM_ID` pour la notarisation Apple. Ils se configurent sur GitHub et ne doivent pas être ajoutés aux sources.
 
+À partir de la version audio 0.10, la publication Windows/macOS exige également la signature DRM Castlabs EVS (`EVS_ACCOUNT_NAME`, `EVS_PASSWD`). Le workflow refuse de publier les paquets si cette signature échoue. Voir [le guide DRM](spotify-drm-signing.md). Une compilation locale de développement sans ces secrets ne valide pas la lecture Spotify en production.
+
 `npm run dist` construit sans téléversement. Contrôler les builds dans l’onglet Actions et vérifier les artefacts avant chaque publication. La configuration locale est vérifiable dans `electron-builder.config.cjs` et le paquet embarque `resources/app-update.yml`.
 
 Pour un téléversement manuel sur GitHub, utiliser les noms `url` attendus dans `latest*.yml` : le fournisseur GitHub normalise les espaces du nom de l’installateur (par exemple `Orbit-Setup-0.4.0.exe`). Le workflow utilise le publieur electron-builder qui effectue cette normalisation automatiquement. Ne pas modifier le contenu du binaire après génération du manifeste.

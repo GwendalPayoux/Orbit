@@ -6,6 +6,8 @@ function releaseEnvironment(input){
 }
 function releaseArchitecture(value){if(!value)return [];if(value!=='arm64')throw Error('Unsupported release architecture');return ['--arm64'];}
 if(require.main===module){
+  // Never publish an audio runtime without the production DRM signature.
+  if(process.platform!=='linux')process.env.ORBIT_REQUIRE_VMP='1';
   const result=spawnSync(process.execPath,[require.resolve('electron-builder/cli.js'),'--config','electron-builder.config.cjs','--publish','always',...releaseArchitecture(process.env.ORBIT_RELEASE_ARCH)],{stdio:'inherit',env:releaseEnvironment(process.env)});
   if(result.error){console.error(result.error.message);process.exitCode=1;}else process.exitCode=result.status??1;
 }

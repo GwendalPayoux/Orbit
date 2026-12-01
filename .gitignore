@@ -15,3 +15,7 @@ google-oauth*.json
 # One-time local Spotify public-client provisioning
 pending-client-id.json
 spotify-client*.json
+
+# DRM signing credentials and local Python environments
+*evs*credentials*
+.venv/

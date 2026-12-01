@@ -1,6 +1,7 @@
 const fs=require('node:fs/promises');const path=require('node:path');const http=require('node:http');const {randomBytes,createHash,timingSafeEqual}=require('node:crypto');
 const {GoogleService}=require('./google.cjs');
-const SCOPES=['user-read-private','user-read-playback-state','user-modify-playback-state','playlist-read-private','playlist-read-collaborative'];
+const {SDK_SCOPES,streamingAllowed}=require('./spotify-audio.cjs');
+const SCOPES=[...SDK_SCOPES,'user-read-playback-state','user-modify-playback-state','playlist-read-private','playlist-read-collaborative'];
 const REDIRECT='http://127.0.0.1:43821/spotify/callback';
 function emptyData(){return {account:null,playback:null,devices:[],playlists:[],selectedDeviceId:'',syncedAt:null,libraryError:'',retryAt:0};}
 function clientId(value){if(typeof value!=='string'||!/[a-f0-9]{32}/i.test(value)||value.trim().length!==32)throw Error('Le Client ID Spotify doit contenir 32 caractères hexadécimaux.');return value.trim();}
@@ -13,7 +14,7 @@ function playback(value){if(!value)return null;const item=value.item,album=item?
 class SpotifyService extends GoogleService{
   constructor(options){super(options);this.port=options.port??43821;this.data=emptyData();this.commandTail=Promise.resolve();this.retryAt=0;}
   async init(){await super.init();const pending=path.join(this.folder,'pending-client-id.json');try{const info=await fs.stat(pending);if(info.size>4096)throw Error('Configuration Spotify locale trop volumineuse.');const id=clientId(JSON.parse(await fs.readFile(pending,'utf8')).clientId);if(!this.config)await this.configure(id);else if(this.config.client_id!==id)throw Error('Une autre configuration Spotify existe. Modifiez le Client ID dans les paramètres.');await fs.unlink(pending);}catch(e){if(e.code!=='ENOENT')this.error=e.message;}return this.snapshot();}
-  snapshot(){return {...super.snapshot(),clientId:this.config?.client_id||'',redirectUri:REDIRECT,retryAt:this.retryAt||0,busy:this.commanding===true,canModify:Boolean(this.tokens?.scope?.split(' ').includes('user-modify-playback-state'))};}
+  snapshot(){return {...super.snapshot(),clientId:this.config?.client_id||'',redirectUri:REDIRECT,streamingAuthorized:streamingAllowed(this.tokens),localPlayer:this.audio?.snapshot()||{phase:'idle',deviceId:'',error:''},retryAt:this.retryAt||0,busy:this.commanding===true,canModify:Boolean(this.tokens?.scope?.split(' ').includes('user-modify-playback-state'))};}
   async loadFile(name){try{const bytes=await fs.readFile(path.join(this.folder,name));this.assertSecure();return JSON.parse(this.secure.decrypt(bytes));}catch(e){if(e.code==='ENOENT')return null;throw Error('La configuration Spotify locale ne peut pas être déchiffrée. Réenregistrez le Client ID.');}}
   async configure(value){if(this.connecting)throw Error('Annulez d’abord la connexion Spotify.');const id=clientId(value);if(this.config?.client_id===id)return this.snapshot();this.assertSecure();await this.disconnect();const config={client_id:id};await this.writeFile('client.enc',config);this.config=config;this.emitState();return this.snapshot();}
   async connect(){
@@ -52,7 +53,7 @@ class SpotifyService extends GoogleService{
       if(results[0].status==='fulfilled'){this.data.playback=playback(results[0].value);this.error='';}else this.error=results[0].reason.message;
       if(results[1].status==='fulfilled'&&results[1].value){this.data.devices=(results[1].value.devices||[]).map(device);this.devicesAt=Date.now();}else if(results[1].status==='rejected')this.error||=results[1].reason.message;
       if(results[2].status==='fulfilled'&&results[2].value){Object.assign(this.data,results[2].value);this.data.libraryError='';}else if(results[2].status==='rejected')this.data.libraryError=results[2].reason.message;
-      const preferred=this.config.deviceId;this.data.selectedDeviceId=this.data.devices.find(d=>d.id===preferred&&!d.restricted)?.id||this.data.playback?.device?.id||this.data.devices.find(d=>d.active&&!d.restricted)?.id||this.data.devices.find(d=>!d.restricted)?.id||'';this.data.syncedAt=Date.now();this.phase='connected';this.emitState();return this.snapshot();
+      const local=this.audio?.snapshot();if(local?.phase==='ready'&&local.deviceId&&!this.data.devices.some(d=>d.id===local.deviceId))this.data.devices.push({id:local.deviceId,name:'Orbit',type:'Computer',active:false,restricted:false,volume:50,supportsVolume:true});const preferred=this.config.deviceId;this.data.selectedDeviceId=this.data.devices.find(d=>d.id===preferred&&!d.restricted)?.id||(local?.phase==='ready'?local.deviceId:'')||this.data.playback?.device?.id||this.data.devices.find(d=>d.active&&!d.restricted)?.id||this.data.devices.find(d=>!d.restricted)?.id||'';this.data.syncedAt=Date.now();this.phase='connected';this.emitState();return this.snapshot();
     })().finally(()=>{if(this.syncing===job)this.syncing=null;});this.syncing=job;return job;
   }
   command(action,value){const generation=this.generation;const job=this.commandTail.catch(()=>{}).then(async()=>{if(generation!==this.generation||!this.tokens)throw Error('Connectez votre compte Spotify.');if(this.syncing)await this.syncing;if(generation!==this.generation)throw Error('Session Spotify déconnectée.');this.commanding=true;this.emitState();try{await this.execute(action,value,generation);}catch(e){if(generation===this.generation)this.error=e.message;throw e;}finally{this.commanding=false;this.emitState();}return this.snapshot();});this.commandTail=job;return job;}
@@ -73,7 +74,7 @@ class SpotifyService extends GoogleService{
     return this.sync({afterCommand:true});
   }
   cancelConnect(){this.generation++;this.cancelAuth?.();this.phase=this.tokens?'connected':'disconnected';this.error='Connexion Spotify annulée.';this.emitState();return this.snapshot();}
-  async disconnect(){this.generation++;this.cancelAuth?.();this.tokens=null;this.data=emptyData();this.phase='disconnected';this.error='';this.retryAt=0;this.devicesAt=0;this.libraryAttemptAt=0;this.syncing=null;this.refreshing=null;const job=this.disk.catch(()=>{}).then(()=>Promise.all(['session.enc','session.enc.tmp'].map(name=>fs.unlink(path.join(this.folder,name)).catch(e=>{if(e.code!=='ENOENT')throw e;}))));this.disk=job;await job;this.emitState();return this.snapshot();}
+  async disconnect(){await this.audio?.stop();this.generation++;this.cancelAuth?.();this.tokens=null;this.data=emptyData();this.phase='disconnected';this.error='';this.retryAt=0;this.devicesAt=0;this.libraryAttemptAt=0;this.syncing=null;this.refreshing=null;const job=this.disk.catch(()=>{}).then(()=>Promise.all(['session.enc','session.enc.tmp'].map(name=>fs.unlink(path.join(this.folder,name)).catch(e=>{if(e.code!=='ENOENT')throw e;}))));this.disk=job;await job;this.emitState();return this.snapshot();}
   dispose(){this.generation++;this.cancelAuth?.();this.tokens=null;this.data=emptyData();}
 }
 module.exports={SpotifyService,SCOPES,REDIRECT,clientId,contentUri,externalLink,artwork,playback};

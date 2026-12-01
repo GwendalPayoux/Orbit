@@ -27,3 +27,4 @@ select option,select optgroup{background-color:#28292c;color:#f4f3f1}
 body.light select,body.light .library-controls select{background-color:#f1f1ee;color:#202124;color-scheme:light;border-color:#00000030;box-shadow:inset 0 1px #ffffff80}
 body.light select option,body.light select optgroup{background-color:#f1f1ee;color:#202124}
 select option:disabled{color:#a5a6aa}body.light select option:disabled{color:#66676b}
+.spotify-local-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}#sp-audio-status{min-height:32px;line-height:1.6}
