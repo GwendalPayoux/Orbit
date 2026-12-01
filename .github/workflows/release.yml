@@ -6,7 +6,7 @@ on:
         description: Platform to build
         type: choice
         default: all
-        options: [all, windows-latest, macos-15, macos-26, ubuntu-latest]
+        options: [all, windows-latest, macos-15, macos-26, macos-26-intel, ubuntu-latest]
   push:
     tags: ['v*']
 permissions:
@@ -34,6 +34,7 @@ jobs:
         run: node scripts/build-release.cjs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORBIT_RELEASE_ARCH: ${{ endsWith(matrix.os, '-intel') && 'arm64' || '' }}
           CSC_LINK: ${{ matrix.os == 'windows-latest' && secrets.WIN_CSC_LINK || startsWith(matrix.os, 'macos-') && secrets.MAC_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ matrix.os == 'windows-latest' && secrets.WIN_CSC_KEY_PASSWORD || startsWith(matrix.os, 'macos-') && secrets.MAC_CSC_KEY_PASSWORD || '' }}
           APPLE_ID: ${{ secrets.APPLE_ID }}

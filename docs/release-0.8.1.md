@@ -8,4 +8,4 @@
 
 La sélection charge le lecteur officiel correspondant ; lancez ensuite la lecture dans Spotify. Cette version utilise les liens enregistrés, sans connexion OAuth Spotify dans Orbit. Une intégration complète nécessiterait un client Spotify et les autorisations appropriées ; le contrôle de lecture par API nécessite Premium. Les possibilités du lecteur intégré restent celles proposées par Spotify.
 
-55 tests automatisés réussis, avec vérifications d’interface supplémentaires : ordre des blocs, enregistrement et sélection des liens, renommage, suppression, dédoublonnage des URL et persistance après rechargement.
+56 tests automatisés réussis, avec vérifications d’interface supplémentaires : ordre des blocs, enregistrement et sélection des liens, renommage, suppression, dédoublonnage des URL et persistance après rechargement.
