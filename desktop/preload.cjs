@@ -5,7 +5,7 @@ function subscribe(channel, listener) {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 contextBridge.exposeInMainWorld('orbit', {
-  ...Object.fromEntries(['dashboard','service','library','scan','scanCancel','add','addFolder','update','remove','theme','settings','launch','relink','cover','coverRefresh','coverChoose'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
+  ...Object.fromEntries(['windowControl','dashboard','service','library','scan','scanCancel','add','addFolder','update','remove','theme','settings','launch','relink','cover','coverRefresh','coverChoose'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
   onLibrary: listener => subscribe('library:state',listener),
   onScanFinished: listener => subscribe('scan:finished',listener),
   ready: () => ipcRenderer.invoke('window:ready'),

@@ -61,7 +61,7 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.7.2.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.7.3.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
@@ -71,7 +71,7 @@ L’installateur Windows local est `dist/Orbit Setup 0.7.2.exe`. Le moteur de mi
 
 Les lancements effectifs sur chaque client, la mise à jour complète sur un poste propre et l’interface sur de vraies machines macOS/Linux restent à valider.
 
-## Dashboard (0.7.2)
+## Dashboard (0.7.3)
 
 Orbit s’ouvre sur un dashboard adapté aux écrans portrait : horloge, derniers jeux, notes, tâches et événements locaux. Les données sont sauvegardées dans la bibliothèque et les notes sont enregistrées avant la fermeture et la mise à jour. Le fond est fixe, les panneaux translucides et les images des jeux monochromes.
 
@@ -80,3 +80,9 @@ Collez un lien Spotify dans le widget musique pour afficher le lecteur officiel.
 Les doublons existants sont fusionnés au démarrage et après synchronisation, en privilégiant la fiche officielle. La sauvegarde `library-before-dashboard.json` conserve les données précédentes. Les pochettes manquantes sont recherchées aussi sur Wikipedia (titre correspondant), puis remplacées par l’icône locale quand elle est disponible. Les sources sont indiquées dans la fiche.
 
 Vérifications supplémentaires : `node scripts/verify-dashboard-ui.cjs` (Playwright), portrait 1080 × 1920 et fenêtre 480 × 900, persistance des notes/tâches/événements et nuances de gris.
+
+### Interface native (0.7.3)
+
+La fenêtre est translucide et sans barre de titre système. Ses contrôles personnalisés conservent les commandes de réduction, agrandissement/restauration et fermeture avec sauvegarde des notes. Windows 10 utilise une transparence simple ; le flou Acrylic nécessite Windows 11 22H2+, et macOS utilise vibrancy. La transparence Linux dépend du compositeur. Aucun réglage d’opacité globale n’est appliqué au texte.
+
+La police [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) est intégrée dans `ui/fonts` avec sa licence OFL. La navigation comprend accueil, bibliothèque et paramètres ; ajout de jeux et mises à jour se trouvent dans les paramètres. L’heure précède les widgets musique et agenda.

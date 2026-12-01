@@ -1,5 +1,5 @@
 let dashboardData={notes:'',tasks:[],events:[],spotify:''},dashboardLoaded=false,dashboardTimer,dashboardQueue=Promise.resolve(true),dashboardDirty=false;
-window.showOrbitPage=page=>{const home=page==='dashboard';$('#dashboard').hidden=!home;$('#library-page').hidden=home;$('#go-dashboard').classList.toggle('active',home);$('#breadcrumb-view').textContent=home?'Dashboard':'Tous les jeux';if(home)document.querySelectorAll('[data-filter],[data-source]').forEach(b=>b.classList.remove('active'));};
+window.showOrbitPage=page=>{const home=page==='dashboard';$('#dashboard').hidden=!home;$('#library-page').hidden=home;$('#go-dashboard').classList.toggle('active',home);document.querySelector('#navigation [data-filter=all]').classList.toggle('active',!home);if(home)document.querySelectorAll('[data-filter],[data-source]').forEach(b=>b.classList.remove('active'));};
 function dashboardClock(){const date=new Date();$('#clock-time').textContent=date.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});$('#clock-time').dateTime=date.toISOString();$('#today-date').textContent=date.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});}
 dashboardClock();setInterval(dashboardClock,1000);
 function saveDashboard(changes){
@@ -36,3 +36,5 @@ document.addEventListener('change',async e=>{if(e.target.dataset.task){const pre
 showOrbitPage('dashboard');
 
 if(window.orbitLibraryReady)window.renderDashboard();
+
+document.querySelector('.window-drag').ondblclick=()=>{if(native)void call('windowControl','maximize');};document.querySelectorAll('[data-window]').forEach(b=>b.onclick=()=>{if(native)void call('windowControl',b.dataset.window);});

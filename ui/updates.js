@@ -3,11 +3,11 @@
   let status = { phase: 'preview', currentVersion: 'Aperçu web', availableVersion: null, progress: 0 };
   const openButton = document.createElement('button');
   openButton.id = 'update-open'; openButton.type = 'button'; openButton.textContent = '↻ Mises à jour';
-  document.querySelector('.header-actions').prepend(openButton);
+  document.querySelector('.settings-actions').append(openButton);
   const banner = document.createElement('section');
   banner.id = 'update-banner'; banner.hidden = true; banner.setAttribute('aria-label', 'Mise à jour d’Orbit');
   banner.innerHTML = '<div><strong id="update-banner-title"></strong><p id="update-banner-message" role="status" aria-live="polite"></p></div><button class="primary" id="update-banner-action" type="button"></button><button id="update-details" type="button">Détails</button>';
-  document.querySelector('main > header').after(banner);
+  document.querySelector('.settings-actions').after(banner);
   const modal = document.createElement('dialog');
   modal.id = 'update-dialog';
   modal.innerHTML = '<div class="dialog-heading"><h2>Mises à jour d’Orbit</h2><button id="update-close" type="button" aria-label="Fermer">×</button></div><p id="update-installed" class="muted"></p><h3 id="update-title"></h3><p id="update-message" role="status" aria-live="polite"></p><progress id="update-progress" max="100" aria-label="Téléchargement de la mise à jour" hidden></progress><p id="update-last-check" class="muted"></p><p id="update-restart-note" class="muted" hidden>Orbit va se fermer pour installer la mise à jour, puis redémarrer. Votre bibliothèque et vos sessions seront enregistrées.</p><div class="dialog-actions"><button id="update-check" type="button">Vérifier maintenant</button><button id="update-action" class="primary" type="button" hidden></button></div>';
@@ -42,6 +42,7 @@
     el('update-title').textContent = title; el('update-message').textContent = message;
     el('update-banner-title').textContent = title; el('update-banner-message').textContent = message;
     banner.hidden = !['available','downloading','downloaded','installing','error'].includes(status.phase);
+    document.getElementById('settings-update-dot').hidden=!['available','downloaded'].includes(status.phase);
     openButton.classList.toggle('has-update', ['available','downloaded'].includes(status.phase));
     openButton.setAttribute('aria-label', ['available','downloaded'].includes(status.phase) ? title + '. Ouvrir les mises à jour' : 'Ouvrir les mises à jour d’Orbit');
     el('update-progress').hidden = status.phase !== 'downloading'; el('update-progress').value = percent;
@@ -53,7 +54,9 @@
       button.hidden = !action; button.disabled = !action; button.textContent = action?.label || '';
     }
   }
-  function open() { if (!modal.open) modal.showModal(); }
+  let returnToSettings=false;
+  function open() { const settings=document.getElementById('settings-dialog');if(settings.open){settings.close();returnToSettings=true;}if (!modal.open) modal.showModal(); }
+  modal.addEventListener('close',()=>{if(returnToSettings){returnToSettings=false;document.getElementById('settings-dialog').showModal();}});
   async function perform(method) {
     if (!bridge?.[method]) return;
     if (method === 'installUpdate' && window.orbitFlushNotes && !await window.orbitFlushNotes()) return;
