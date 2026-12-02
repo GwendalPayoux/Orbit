@@ -21,17 +21,15 @@ function applyDashboardCover(id,cover){if(!cover?.data)return;for(const img of d
 const originalApplyCover=applyCover;applyCover=(id,cover)=>{originalApplyCover(id,cover);applyDashboardCover(id,cover);};
 function renderPersonalWidgets(){
   $('#task-count').textContent=`${dashboardData.tasks.filter(t=>t.done).length}/${dashboardData.tasks.length}`;
-  $('#dashboard-tasks').innerHTML=dashboardData.tasks.map(t=>`<div class="task-row"><label><input type="checkbox" data-task="${escape(t.id)}" ${t.done?'checked':''}><span>${escape(t.text)}</span></label><button data-delete-task="${escape(t.id)}" aria-label="Supprimer la tâche">×</button></div>`).join('')||'<p class="widget-empty">L’esprit libre. Rien à faire pour le moment.</p>';
-  const events=[...dashboardData.events].sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
-  $('#dashboard-events').innerHTML=events.map(e=>{const d=new Date(e.date);return `<div class="event-row ${d<Date.now()?'past':''}"><time>${d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})}<small>${d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</small></time><span>${escape(e.title)}</span><button data-delete-event="${escape(e.id)}" aria-label="Supprimer l’événement">×</button></div>`;}).join('')||'<p class="widget-empty">Une journée à écrire.</p>';
-  window.renderSpotify?.();
+  $('#dashboard-tasks').innerHTML=dashboardData.tasks.map(t=>`<div class="task-row"><label><input type="checkbox" data-task="${escape(t.id)}" ${t.done?'checked':''}><span>${escape(t.text)}</span></label><button data-delete-task="${escape(t.id)}" aria-label="Supprimer la tâche">×</button></div>`).join('');
+
 }
 $('#go-dashboard').onclick=()=>showOrbitPage('dashboard');$('#show-library').onclick=()=>showOrbitPage('library');
 $('#dashboard-notes').addEventListener('input',()=>{dashboardDirty=true;$('#dashboard-save').textContent='Modifications…';clearTimeout(dashboardTimer);dashboardTimer=setTimeout(()=>void window.flushDashboard(),600);});
 $('#task-form').onsubmit=async e=>{e.preventDefault();const text=$('#task-text').value.trim();if(!text)return;const previous=structuredClone(dashboardData.tasks);if(await saveDashboard({tasks:[...previous,{id:crypto.randomUUID(),text,done:false}]}))$('#task-text').value='';else dashboardData.tasks=previous;renderPersonalWidgets();};
-$('#event-form').onsubmit=async e=>{e.preventDefault();const title=$('#event-title').value.trim(),date=new Date($('#event-date').value);if(!title||!Number.isFinite(date.getTime()))return;const previous=structuredClone(dashboardData.events);if(await saveDashboard({events:[...previous,{id:crypto.randomUUID(),title,date:date.toISOString()}]}))e.target.reset();else dashboardData.events=previous;renderPersonalWidgets();};
 
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.service){if(native)await call('service',b.dataset.service);else window.open({gmail:'https://mail.google.com/',calendar:'https://calendar.google.com/',spotify:'https://open.spotify.com/'}[b.dataset.service],'_blank','noopener');}for(const [attr,key] of [['deleteTask','tasks'],['deleteEvent','events']])if(b.dataset[attr]){const previous=structuredClone(dashboardData[key]);if(!await saveDashboard({[key]:previous.filter(x=>x.id!==b.dataset[attr])}))dashboardData[key]=previous;renderPersonalWidgets();}});
+
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.service){if(native)await call('service',b.dataset.service);else window.open({gmail:'https://mail.google.com/',calendar:'https://calendar.google.com/',spotify:'https://open.spotify.com/'}[b.dataset.service],'_blank','noopener');}for(const [attr,key] of [['deleteTask','tasks']])if(b.dataset[attr]){const previous=structuredClone(dashboardData[key]);if(!await saveDashboard({[key]:previous.filter(x=>x.id!==b.dataset[attr])}))dashboardData[key]=previous;renderPersonalWidgets();}});
 document.addEventListener('change',async e=>{if(e.target.dataset.task){const previous=structuredClone(dashboardData.tasks);if(!await saveDashboard({tasks:previous.map(t=>t.id===e.target.dataset.task?{...t,done:e.target.checked}:t)}))dashboardData.tasks=previous;renderPersonalWidgets();}});
 showOrbitPage('dashboard');
 

@@ -1,6 +1,6 @@
 {
   "name": "orbit-launcher",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Votre dashboard personnel et votre bibliothèque de jeux.",
   "main": "desktop/main.cjs",
   "author": "Orbit",

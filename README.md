@@ -129,3 +129,7 @@ La colonne gauche contient Spotify, Google Agenda et les mails ; la colonne droi
 
 Les commandes locales disponibles (lecture/pause, précédent/suivant, position et volume) passent par le SDK. Les états du lecteur portent un numéro de révision pour rejeter les événements tardifs. Les réponses HTTP de commandes réussies ne sont pas analysées comme des données JSON. L’API reste utilisée pour les playlists, le démarrage d’un contexte, l’aléatoire et la répétition.
 
+
+### Widgets compacts (0.11.1)
+
+La sélection d’une playlist dans le lecteur gris, entre le volume et le logo Spotify, lance directement la lecture. Le filtre, le compteur et le bouton Lire la playlist sont retirés. Les listes Gmail et Google Agenda montrent trois lignes à la fois, avec défilement vers les autres éléments. L’agenda local n’est plus affiché. Le lien Gmail figure dans l’en-tête du widget. Les titres Notes et Tâches remplacent les anciens intitulés.
