@@ -61,7 +61,7 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.11.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.12.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
@@ -139,3 +139,4 @@ La sélection d’une playlist dans le lecteur gris, entre le volume et le logo 
 Dans Préférences → Général, choisissez un écran et l’option Démarrer agrandi. Le bouton Appliquer maintenant utilise immédiatement ces réglages. Le choix est enregistré dans le profil et s’applique aussi au lancement par le système. Un écran déconnecté entraîne un repli sur l’écran principal. La fenêtre est centrée dans l’espace de travail avant son agrandissement ; la barre des tâches reste accessible.
 
 `node scripts/verify-window-placement-native.cjs` vérifie les écrans réels, la persistance et le placement au relancement avec un profil temporaire. Les tests unitaires couvrent également un écran portrait à coordonnées négatives, le repli et les petits espaces de travail.
+
