@@ -5,7 +5,8 @@ function subscribe(channel, listener) {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 contextBridge.exposeInMainWorld('orbit', {
-  ...Object.fromEntries(['spotifyAudioStart','spotifyAudioStop','spotifyStatus','spotifyConfigure','spotifyConnect','spotifyCancel','spotifyDisconnect','spotifyRefresh','spotifyCommand','spotifyPlaySaved','spotifyOpenCurrent','spotifyHelp','spotifyOpen','googleStatus','googleConfigure','googleConnect','googleCancel','googleSync','googleDisconnect','googleOpen','googleHelp','googlePermissions','windowControl','dashboard','service','library','scan','scanCancel','add','addFolder','update','remove','theme','settings','launch','relink','cover','coverRefresh','coverChoose'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
+  ...Object.fromEntries(['displays','windowPlacementApply','spotifyAudioStart','spotifyAudioStop','spotifyStatus','spotifyConfigure','spotifyConnect','spotifyCancel','spotifyDisconnect','spotifyRefresh','spotifyCommand','spotifyPlaySaved','spotifyOpenCurrent','spotifyHelp','spotifyOpen','googleStatus','googleConfigure','googleConnect','googleCancel','googleSync','googleDisconnect','googleOpen','googleHelp','googlePermissions','windowControl','dashboard','service','library','scan','scanCancel','add','addFolder','update','remove','theme','settings','launch','relink','cover','coverRefresh','coverChoose'].map(channel => [channel, (...args) => ipcRenderer.invoke(channel, ...args)])),
+  onDisplays: listener => subscribe('displays:state',listener),
   onSpotify: listener => subscribe('spotify:state',listener),
   onGoogle: listener => subscribe('google:state',listener),
   onLibrary: listener => subscribe('library:state',listener),

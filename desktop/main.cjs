@@ -1,4 +1,4 @@
-const {app,BrowserWindow,ipcMain,dialog,shell,Notification,safeStorage}=require('electron');
+const {app,BrowserWindow,ipcMain,dialog,shell,Notification,safeStorage,screen}=require('electron');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
@@ -6,6 +6,7 @@ const {spawn}=require('node:child_process');
 const {deduplicateGames,discoverGames,mergeGames,migrateGaming,reconcileInstalled,editGame,allowedLaunch}=require('./games.cjs');
 const {CoverService}=require('./covers.cjs');
 const {listProcesses,UsageTracker}=require('./processes.cjs');
+const {displayOptions,startupPlacement,applyPlacement,validateWindowSettings}=require('./window-placement.cjs');
 const {UpdateService}=require('./updater.cjs');
 if(!app.isPackaged&&process.env.ORBIT_TEST_USER_DATA)app.setPath('userData',process.env.ORBIT_TEST_USER_DATA);
 let state,win,updates,covers,google,googleTimer,spotifyService,spotifyAudio,spotifyTimer,scanController,pollTimer,quitting=false,polling=false;
@@ -88,7 +89,9 @@ else app.whenReady().then(async()=>{
   handle('cover',async id=>{const game=item(id),cover=await covers.get(game,()=>state.settings.autoCovers);if(cover)return cover;const executable=game.installations?.find(i=>i.executable)?.executable;if(executable)try{const icon=await app.getFileIcon(executable,{size:'large'});if(!icon.isEmpty())return {data:icon.toDataURL(),source:'Icône du jeu installé'};}catch{}return null;},false);
   handle('coverRefresh',id=>covers.get(item(id),()=>state.settings.autoCovers,true),false);
   handle('coverChoose',async id=>{const game=item(id),result=await dialog.showOpenDialog(win,{title:'Choisir une pochette',properties:['openFile'],filters:[{name:'Images',extensions:['png','jpg','jpeg','webp']}]});return result.canceled?null:covers.custom(game,result.filePaths[0]);},false);
-  handle('settings',async changes=>{for(const key of ['motion','autoCovers','autoScan'])if(typeof changes[key]==='boolean')state.settings[key]=changes[key];if(['dark','light','system'].includes(changes.theme))state.theme=changes.theme;await save();return snapshot();});
+  handle('displays',()=>displayOptions(screen.getAllDisplays(),screen.getPrimaryDisplay().id),false);
+  handle('windowPlacementApply',()=>{applyPlacement(win,startupPlacement(state.settings,screen.getAllDisplays(),screen.getPrimaryDisplay()));return true;},false);
+  handle('settings',async changes=>{Object.assign(state.settings,validateWindowSettings(changes));for(const key of ['motion','autoCovers','autoScan'])if(typeof changes[key]==='boolean')state.settings[key]=changes[key];if(['dark','light','system'].includes(changes.theme))state.theme=changes.theme;await save();return snapshot();});
   handle('theme',async theme=>{if(['dark','light','system'].includes(theme))state.theme=theme;await save();return snapshot();});
   handle('addFolder',async()=>{const result=await dialog.showOpenDialog(win,{title:'Choisir une bibliothèque de jeux',properties:['openDirectory']});if(!result.canceled)await enqueue(async()=>{if(!state.libraryFolders.includes(result.filePaths[0]))state.libraryFolders.push(result.filePaths[0]);await save();});return snapshot();},false);
   handle('add',async()=>{const result=await dialog.showOpenDialog(win,{title:'Ajouter un jeu',properties:['openFile'],filters:process.platform==='win32'?[{name:'Jeux',extensions:['exe','lnk']}]:[]});if(result.canceled)return snapshot();return enqueue(async()=>{const target=result.filePaths[0];let executable=target;if(process.platform==='win32'&&target.endsWith('.lnk')){try{executable=shell.readShortcutLink(target).target;}catch{}}
@@ -99,11 +102,12 @@ else app.whenReady().then(async()=>{
   handle('windowControl',action=>{if(action==='minimize')win.minimize();else if(action==='maximize'){if(win.isMaximized())win.unmaximize();else win.maximize();}else if(action==='close')win.close();else throw Error('Commande de fenêtre inconnue');return true;},false);
   const osBuild=Number(require('node:os').release().split('.')[2]||0);
   const glassOptions=process.platform==='darwin'?{vibrancy:'under-window',visualEffectState:'active'}:process.platform==='win32'&&osBuild>=22621?{backgroundMaterial:'acrylic'}:{};
-  win=new BrowserWindow({...glassOptions,frame:false,transparent:true,show:!(!app.isPackaged&&process.env.ORBIT_TEST_USER_DATA),width:980,height:1120,minWidth:430,minHeight:640,backgroundColor:'#00000000',title:'Orbit',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+  const placement=startupPlacement(state.settings,screen.getAllDisplays(),screen.getPrimaryDisplay());const hiddenForTest=!app.isPackaged&&Boolean(process.env.ORBIT_TEST_USER_DATA);
+  win=new BrowserWindow({...glassOptions,frame:false,transparent:true,show:false,...placement.bounds,minWidth:placement.minWidth,minHeight:placement.minHeight,backgroundColor:'#00000000',title:'Orbit',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',event=>event.preventDefault());updates.on('state',s=>send('updates:state',s));
   win.on('close',event=>{if(!quitting){event.preventDefault();requestQuit();}});
   win.webContents.on('render-process-gone',()=>{rendererReady=false;if(closePending)finishQuit();});
-  await win.loadFile(path.join(__dirname,'../ui/index.html'));if(google.tokens)void google.sync().catch(()=>{});googleTimer=setInterval(()=>{if(google.tokens)void google.sync().catch(()=>{});},300000);googleTimer.unref();if(spotifyService.tokens){void spotifyService.sync({library:true}).catch(()=>{});if(streamingAllowed(spotifyService.tokens))void spotifyAudio.start().catch(()=>{});}spotifyTimer=setInterval(()=>{if(win.isVisible()&&!win.isMinimized()&&spotifyService.tokens)void spotifyService.sync().catch(()=>{});},15000);spotifyTimer.unref();win.on('focus',()=>{if(spotifyService.tokens)void spotifyService.sync().catch(()=>{});});updates.start();void poll();pollTimer=setInterval(()=>void poll(),3000);pollTimer.unref();
+  await win.loadFile(path.join(__dirname,'../ui/index.html'));if(!hiddenForTest){if(placement.maximized)win.maximize();win.show();}for(const event of ['display-added','display-removed','display-metrics-changed'])screen.on(event,()=>send('displays:state',displayOptions(screen.getAllDisplays(),screen.getPrimaryDisplay().id)));if(google.tokens)void google.sync().catch(()=>{});googleTimer=setInterval(()=>{if(google.tokens)void google.sync().catch(()=>{});},300000);googleTimer.unref();if(spotifyService.tokens){void spotifyService.sync({library:true}).catch(()=>{});if(streamingAllowed(spotifyService.tokens))void spotifyAudio.start().catch(()=>{});}spotifyTimer=setInterval(()=>{if(win.isVisible()&&!win.isMinimized()&&spotifyService.tokens)void spotifyService.sync().catch(()=>{});},15000);spotifyTimer.unref();win.on('focus',()=>{if(spotifyService.tokens)void spotifyService.sync().catch(()=>{});});updates.start();void poll();pollTimer=setInterval(()=>void poll(),3000);pollTimer.unref();
   if(state.settings.autoScan&&!process.env.ORBIT_TEST_USER_DATA)setTimeout(()=>scan().catch(()=>{}),1500).unref();
   app.on('activate',()=>win.show());app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.show();win.focus();});
 });

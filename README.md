@@ -65,7 +65,7 @@ L’installateur Windows local est `dist/Orbit Setup 0.11.0.exe`. Le moteur de m
 
 ## Vérifications
 
-77 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
+81 tests unitaires et d’intégration couvrent les anciens modèles de données, la migration gaming, Steam multi-bibliothèques, les manifestes Epic et Xbox, les sources Windows, les évaluations, la conservation des notes, l’état installé, les pochettes et les mises à jour. Le script `scripts/verify-gaming-ui.cjs` teste le tri, la recherche, les plateformes, les notes, les étoiles, les favoris, le lancement simulé et les préférences ; `scripts/verify-updates-ui.cjs` conserve la vérification du panneau de mise à jour. Ces scripts nécessitent Playwright.
 
 `scripts/verify-desktop.cjs` vérifie Electron réel dans un profil temporaire : sauvegarde de migration, bibliothèque limitée aux jeux, notes/évaluations persistantes, processus Windows et enregistrement avant fermeture. La détection réelle du poste de développement a trouvé 52 jeux sur trois volumes et six plateformes, ainsi qu’un historique pour les 34 jeux Steam. Un aperçu natif a été rendu avec de vraies pochettes récupérées en ligne ; aucun jeu tiers n’a été lancé par les tests.
 
@@ -113,7 +113,7 @@ Les jetons et la configuration sont chiffrés dans le profil utilisateur (`spoti
 
 La progression est extrapolée visuellement entre les états confirmés par Spotify. L’état est actualisé toutes les quinze secondes lorsque la fenêtre est visible, les appareils environ toutes les minutes et les playlists environ toutes les dix minutes ; les commandes sont confirmées par une lecture d’état et une vérification complémentaire après leur exécution. Les réponses 204, 401, 403, 404 et 429 sont prises en compte, le délai Retry-After est respecté et une déconnexion empêche les réponses anciennes de restaurer les données.
 
-Vérifications : `node --test` (77 tests), `node scripts/verify-spotify-player-ui.cjs` (contrôles et appareils simulés, portrait et fenêtre étroite), `node scripts/verify-spotify-native.cjs` (import du Client ID, chiffrement réel du système, contrôles déconnectés et persistance), disposition des playlists sous le lecteur et absence des anciennes commandes. Ces tests n’utilisent ni compte Spotify personnel ni lecture audio réelle.
+Vérifications : `node --test` (81 tests), `node scripts/verify-spotify-player-ui.cjs` (contrôles et appareils simulés, portrait et fenêtre étroite), `node scripts/verify-spotify-native.cjs` (import du Client ID, chiffrement réel du système, contrôles déconnectés et persistance), disposition des playlists sous le lecteur et absence des anciennes commandes. Ces tests n’utilisent ni compte Spotify personnel ni lecture audio réelle.
 
 ### Moteur audio et signature DRM
 
@@ -133,3 +133,9 @@ Les commandes locales disponibles (lecture/pause, précédent/suivant, position 
 ### Widgets compacts (0.11.1)
 
 La sélection d’une playlist dans le lecteur gris, entre le volume et le logo Spotify, lance directement la lecture. Le filtre, le compteur et le bouton Lire la playlist sont retirés. Les listes Gmail et Google Agenda montrent trois lignes à la fois, avec défilement vers les autres éléments. L’agenda local n’est plus affiché. Le lien Gmail figure dans l’en-tête du widget. Les titres Notes et Tâches remplacent les anciens intitulés.
+
+## Écran de démarrage (0.12.0)
+
+Dans Préférences → Général, choisissez un écran et l’option Démarrer agrandi. Le bouton Appliquer maintenant utilise immédiatement ces réglages. Le choix est enregistré dans le profil et s’applique aussi au lancement par le système. Un écran déconnecté entraîne un repli sur l’écran principal. La fenêtre est centrée dans l’espace de travail avant son agrandissement ; la barre des tâches reste accessible.
+
+`node scripts/verify-window-placement-native.cjs` vérifie les écrans réels, la persistance et le placement au relancement avec un profil temporaire. Les tests unitaires couvrent également un écran portrait à coordonnées négatives, le repli et les petits espaces de travail.
