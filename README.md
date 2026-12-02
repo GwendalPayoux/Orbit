@@ -140,3 +140,7 @@ Dans Préférences → Général, choisissez un écran et l’option Démarrer a
 
 `node scripts/verify-window-placement-native.cjs` vérifie les écrans réels, la persistance et le placement au relancement avec un profil temporaire. Les tests unitaires couvrent également un écran portrait à coordonnées négatives, le repli et les petits espaces de travail.
 
+
+### Présentation du dashboard (0.12.1)
+
+Le lecteur Spotify apparaît sans cadre en verre ni en-tête extérieur. L’agenda présente le mois, la semaine actuelle et des pastilles de date pour les rendez-vous. Le bloc Accès rapides, au-dessus des jeux récents, ouvre YouTube, ChatGPT, Canva et Crunchyroll dans le navigateur par défaut via la liste de services autorisés du processus principal.
