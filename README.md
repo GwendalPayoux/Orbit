@@ -61,7 +61,7 @@ npm run dist
 
 Node.js 22+ est nécessaire. Ouvrir `ui/index.html` dans un navigateur affiche un aperçu avec des jeux d’exemple, sans analyser ni lancer les logiciels du PC. Les pochettes de cet aperçu proviennent de Steam lorsque l’accès réseau est disponible.
 
-L’installateur Windows local est `dist/Orbit Setup 0.12.0.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
+L’installateur Windows local est `dist/Orbit Setup 0.12.1.exe`. Le moteur de mise à jour utilise les Releases publiques de [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Les versions publiées sont détectées dans le panneau **Mises à jour** ; le téléchargement et le redémarrage nécessitent un clic. Le workflow GitHub construit les cibles Windows NSIS, macOS DMG/ZIP et Linux AppImage. Voir [le guide de publication](docs/updates.md) pour les signatures et les manifestes. Le certificat de signature Windows et la signature/notarisation Apple ne sont pas configurés par ces sources.
 
 ## Vérifications
 
@@ -144,3 +144,4 @@ Dans Préférences → Général, choisissez un écran et l’option Démarrer a
 ### Présentation du dashboard (0.12.1)
 
 Le lecteur Spotify apparaît sans cadre en verre ni en-tête extérieur. L’agenda présente le mois, la semaine actuelle et des pastilles de date pour les rendez-vous. Le bloc Accès rapides, au-dessus des jeux récents, ouvre YouTube, ChatGPT, Canva et Crunchyroll dans le navigateur par défaut via la liste de services autorisés du processus principal.
+

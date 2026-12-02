@@ -2,7 +2,7 @@
 
 ## État actuel
 
-Orbit 0.12.0 utilise par défaut les Releases GitHub publiques du dépôt [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Le moteur, le panneau, les notifications, le téléchargement et le redémarrage sont intégrés dans la nouvelle bibliothèque gaming. Les notes en cours de saisie sont enregistrées avant une installation déclenchée depuis l’interface. Les sources et les installateurs sont distribués dans ce dépôt public. Un dépôt privé sans accès public ne peut pas distribuer ces mises à jour aux utilisateurs anonymes.
+Orbit 0.12.1 utilise par défaut les Releases GitHub publiques du dépôt [GwendalPayoux/Orbit](https://github.com/GwendalPayoux/Orbit). Le moteur, le panneau, les notifications, le téléchargement et le redémarrage sont intégrés dans la nouvelle bibliothèque gaming. Les notes en cours de saisie sont enregistrées avant une installation déclenchée depuis l’interface. Les sources et les installateurs sont distribués dans ce dépôt public. Un dépôt privé sans accès public ne peut pas distribuer ces mises à jour aux utilisateurs anonymes.
 
 Les versions 0.1.0 et 0.2.0 ne contiennent pas ce mécanisme. Il faut installer une fois une version configurée pour recevoir ensuite les mises à jour directement dans Orbit. Installer la 0.3.0 non configurée permet de tester l’interface, mais n’active pas un service distant.
 
@@ -73,6 +73,7 @@ Utiliser un certificat de signature Windows et conserver la même identité pour
 Le script `scripts/verify-updates-ui.cjs` vérifie le parcours d’interface avec un pont natif simulé. `updates-preview.png` illustre ce scénario simulé ; aucune version 0.4.0 n’a été publiée. Les notifications système et le remplacement réel d’une installation ne sont pas encore validés en conditions de diffusion. Linux et macOS doivent être testés sur leurs plateformes.
 
 Documentation de référence : [electron-builder 26 — Auto Update](https://www.electron.build/v26/docs/features/auto-update/).
+
 
 
 
